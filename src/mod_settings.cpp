@@ -19,6 +19,7 @@
 #include <string>
 #include <vector>
 
+#include "gear.hpp"
 #include "model.hpp"
 #include "sites.hpp"
 
@@ -246,12 +247,89 @@ void focus_moved(u64 w, bool gained)
     g_lost = 0;
 }
 
+// ---- our row's icon. The row is a copy of Settings; we point its two pictures at a
+// gear of our own. VISE offers only the game's icons for a row.
+constexpr u32 VT_ICON = 0x619DBA0, W_PARENT = 0x70, W_SET = 0x188, W_PICTURE = 0x190;
+constexpr u64 PAUSE_SET = 0xF12C8D5E71C5119B;
+constexpr u32 SETTINGS_ICON = 0xEEEF2841, SETTINGS_ICON_FOCUS = 0xB832F9A3;
+struct Picture {
+    const char* name; // also the name of the one texture it holds
+    u8 r, g, b;
+    u32 was;
+    std::atomic<u64> set{0};
+};
+Picture g_picture[] = {{"mod_settings_gear", 236, 236, 240, SETTINGS_ICON},
+                       {"mod_settings_gear_focus", 32, 32, 44, SETTINGS_ICON_FOCUS}};
+
+constexpr u32 joaat(const char* s)
+{
+    u32 h = 0;
+    for (; *s; ++s) {
+        h += static_cast<u8>(*s);
+        h += h << 10;
+        h ^= h >> 6;
+    }
+    h += h << 3;
+    h ^= h >> 11;
+    return h + (h << 15);
+}
+
+u64 children(u64 w, u32& count) // of a widget that can hold some
+{
+    const u64 p = reinterpret_cast<u64>(fn<void* (*)(void*)>(AS_PANEL)(reinterpret_cast<void*>(w)));
+    count = p ? get<u32>(p + W_CHILDREN) : 0;
+    if (count > 64)
+        count = 0;
+    return p ? get<u64>(p + W_CHILD) : 0;
+}
+
+void use_gear(u64 w, int depth, int& budget)
+{
+    if (!w || depth > 8 || --budget < 0)
+        return;
+    if (get<u64>(w) - g_game == VT_ICON) {
+        if (get<u64>(w + W_SET) != PAUSE_SET)
+            return;
+        for (const Picture& p : g_picture)
+            if (get<u32>(w + W_PICTURE) == p.was && p.set) {
+                *reinterpret_cast<u64*>(w + W_SET) = p.set;
+                *reinterpret_cast<u32*>(w + W_PICTURE) = joaat(p.name);
+            }
+        return;
+    }
+    u32 count = 0;
+    const u64 kids = children(w, count);
+    for (u32 i = 0; i < count; ++i)
+        use_gear(get<u64>(kids + i * 8ull), depth + 1, budget);
+}
+
+// Any row of a list getting the focus: find our row beside it.
+void dress_our_row(u64 focused)
+{
+    if (!g_picture[0].set || !g_picture[1].set)
+        return;
+    u32 count = 0;
+    const u64 kids = children(get<u64>(focused + W_PARENT), count);
+    for (u32 i = 0; i < count; ++i) {
+        const u64 row = get<u64>(kids + i * 8ull);
+        int budget = 200;
+        if (row && get<u64>(row) - g_game == VT_ROW && our_label(row_label(row, 0, budget))) {
+            budget = 200;
+            use_gear(row, 0, budget);
+        }
+    }
+}
+
 void message(void* widget, void* msg)
 {
     __try {
         const u64 m = *static_cast<u64*>(msg) - g_game;
         if ((m == VT_GAINED || m == VT_LOST) && *static_cast<u64*>(widget) - g_game == VT_ROW)
+        {
             focus_moved(reinterpret_cast<u64>(widget), m == VT_GAINED);
+            if (m == VT_GAINED)
+                dress_our_row(reinterpret_cast<u64>(widget));
+        }
     } __except (EXCEPTION_EXECUTE_HANDLER) {
         g_focus = 0;
     }
@@ -764,6 +842,19 @@ void VISE_CALL on_tick(void*, double)
     vise_gameui_api_v1 ui{};
     std::lock_guard l(g_lock);
     g_focus = 0; // scripts tick only while playing: the pause menu is closed
+    if (api && api(&ui, sizeof ui) && ui.available && ui.size >= offsetof(vise_gameui_api_v1, picture_rgba) + sizeof ui.picture_rgba &&
+        ui.picture_rgba) {
+        for (Picture& p : g_picture) {
+            if (p.set)
+                continue;
+            const auto pixels = gear::draw(p.r, p.g, p.b);
+            u64 set = 0;
+            if (ui.picture_rgba(ui.ctx, p.name, gear::kSize, gear::kSize, pixels.data(), pixels.size(), &set) == VISE_OK) {
+                p.set = set;
+                say("icon %s ready", p.name);
+            }
+        }
+    }
     if (texts_ready() || !api || !api(&ui, sizeof ui) || !ui.available || !ui.text_key)
         return;
     for (Text& t : g_texts)
@@ -798,7 +889,20 @@ VISE_PLUGIN_ENTRY(const vise_host_api_v1* host, vise_plugin_info_v1* info) try
     if (status == VISE_OK)
         status = api.register_tick(on_tick, nullptr, &g_tick);
     if (status == VISE_OK)
-        status = api.register_pause_entry(kRow, on_select, nullptr, nullptr, &g_row);
+        {
+        // VISE 0.9.8 and newer move mod rows into a submenu unless they ask to stay
+        // (VISE_PAUSE_ENTRY_FLAG_TOP_LEVEL, 1). 0.9.7 refuses any flag.
+        vise_pause_entry_desc_v1 row{};
+        row.size = sizeof row;
+        row.label = {kRow, sizeof kRow - 1};
+        row.on_select = on_select;
+        for (const uint32_t flags : {1u, 0u}) {
+            row.flags = flags;
+            status = api.register_pause_entry(&row, &g_row);
+            if (status == VISE_OK)
+                break;
+        }
+    }
     if (status == VISE_OK)
         say("row added");
     else

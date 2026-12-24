@@ -1,3 +1,4 @@
+#include "../src/gear.hpp"
 #include "../src/model.hpp"
 
 #include <cstdio>
@@ -30,6 +31,20 @@ int main()
     CHECK(!model::parse("mod\ts\tS\nlist\ta\tA\t\t1\t1\tOnly", mod));     // a list needs two
     CHECK(!model::parse("mod\ts\tS\nnumber\ta\tA\t\t1\t1\t5\t5", mod));
     CHECK(!model::parse("mod\ts\tS\nwheel\ta\tA\t\t0\t0", mod));
+
+    const auto icon = gear::draw(1, 2, 3);
+    const auto alpha = [&](int x, int y) { return icon[(y * gear::kSize + x) * 4 + 3]; };
+    CHECK(icon.size() == gear::kSize * gear::kSize * 4);
+    CHECK(alpha(0, 0) == 0 && alpha(32, 32) == 0); // corner and hole are empty
+    CHECK(alpha(40, 32) == 255);                    // the ring round the hole
+
+    // For looking at it: gear.pgm in the build folder.
+    if (std::FILE* out = std::fopen("gear.pgm", "wb")) {
+        std::fprintf(out, "P5 %d %d 255\n", gear::kSize, gear::kSize);
+        for (size_t i = 3; i < icon.size(); i += 4)
+            std::fputc(icon[i], out);
+        std::fclose(out);
+    }
 
     std::printf("%s\n", failed ? "tests FAILED" : "tests passed");
     return failed ? 1 : 0;
