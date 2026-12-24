@@ -56,7 +56,7 @@ end
 
 ## Limits
 
-- 8 mods, 128 rows in all, 32 options in a list.
+- 30 mods, 128 rows in one mod and 512 in all, 32 options in a list.
 - Switches, lists and whole numbers only: no text entry, buttons or key binding.
 - Texts show as written; there are no translations.
 

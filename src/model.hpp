@@ -17,8 +17,8 @@
 
 namespace model {
 
-constexpr int kMaxMods = 8;      // tabs: the game's Settings screen has eight
-constexpr int kMaxSettings = 128;
+constexpr int kMaxMods = 30;     // tabs: 30 were paged through in game
+constexpr int kMaxSettings = 512; // rows, all mods together
 constexpr int kMaxOptions = 32;
 
 enum class Kind { Switch, Number, List };
