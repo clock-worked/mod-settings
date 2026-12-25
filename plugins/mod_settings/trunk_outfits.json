@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "trunk_outfits",
+  "name": "Vehicle Trunk",
+  "file": "plugins/trunk_outfits.txt",
+  "needs": "plugins/trunk_outfits.asi",
+  "rows": [
+    {
+      "kind": "number",
+      "key": "trunk_outfits",
+      "label": "Outfits in the trunk",
+      "help": "Lowering it deletes nothing: the extra outfits are only hidden. Restart the game to apply.",
+      "low": 5,
+      "high": 200,
+      "default": 10
+    },
+    {
+      "kind": "number",
+      "key": "trunk_accessories",
+      "label": "Hats, masks and glasses",
+      "help": "How many of each the trunk holds. Before lowering it, take the extra ones out of the trunk. Restart the game to apply.",
+      "low": 3,
+      "high": 30,
+      "default": 10
+    }
+  ]
+}

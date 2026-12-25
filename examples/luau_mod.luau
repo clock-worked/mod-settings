@@ -1,5 +1,5 @@
 --!strict
--- Test entries for Mod Settings. Not part of the mod.
+-- Every kind of setting, from a Luau script. Copy it to scripts\ to try it.
 local ModSettings = require("mod_settings")
 
 ModSettings.register({

@@ -1,7 +1,8 @@
 Mod Settings uses work from these projects.
 
 Extras Menu 1.0.0 by Vausito (https://gta6-mods.fr/en/extras-menu/): how to fill
-the game's Settings screen, and the function addresses in src/sites.hpp.
+the game's Settings screen, and the function addresses in src/sites.hpp. The settings files
+in plugins/mod_settings/ describe its three mods, partly in its words.
 
 MIT License
 

@@ -1,0 +1,1736 @@
+[
+ {
+  "what": "a good declaration",
+  "why": "",
+  "declaration": {
+   "version": 1,
+   "id": "shop",
+   "name": "Shop",
+   "rows": [
+    {
+     "kind": "switch",
+     "key": "on",
+     "label": "On",
+     "default": true
+    },
+    {
+     "kind": "list",
+     "key": "show",
+     "label": "Show",
+     "options": [
+      "A",
+      "B"
+     ],
+     "default": 1
+    },
+    {
+     "kind": "number",
+     "key": "n",
+     "label": "N",
+     "low": 1,
+     "high": 10,
+     "default": 5
+    }
+   ]
+  }
+ },
+ {
+  "what": "empty help",
+  "why": "",
+  "declaration": {
+   "version": 1,
+   "id": "shop",
+   "name": "Shop",
+   "rows": [
+    {
+     "kind": "switch",
+     "key": "on",
+     "label": "On",
+     "default": true,
+     "help": ""
+    }
+   ]
+  }
+ },
+ {
+  "what": "other alphabets",
+  "why": "",
+  "declaration": {
+   "version": 1,
+   "id": "shop",
+   "name": "Réglages 設定",
+   "rows": [
+    {
+     "kind": "switch",
+     "key": "on",
+     "label": "On",
+     "default": true
+    },
+    {
+     "kind": "list",
+     "key": "show",
+     "label": "Show",
+     "options": [
+      "A",
+      "B"
+     ],
+     "default": 1
+    },
+    {
+     "kind": "number",
+     "key": "n",
+     "label": "N",
+     "low": 1,
+     "high": 10,
+     "default": 5
+    }
+   ]
+  }
+ },
+ {
+  "what": "space in id",
+  "why": "id must be",
+  "declaration": {
+   "version": 1,
+   "id": "my mod",
+   "name": "Shop",
+   "rows": [
+    {
+     "kind": "switch",
+     "key": "on",
+     "label": "On",
+     "default": true
+    },
+    {
+     "kind": "list",
+     "key": "show",
+     "label": "Show",
+     "options": [
+      "A",
+      "B"
+     ],
+     "default": 1
+    },
+    {
+     "kind": "number",
+     "key": "n",
+     "label": "N",
+     "low": 1,
+     "high": 10,
+     "default": 5
+    }
+   ]
+  }
+ },
+ {
+  "what": "id too long",
+  "why": "id must be",
+  "declaration": {
+   "version": 1,
+   "id": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+   "name": "Shop",
+   "rows": [
+    {
+     "kind": "switch",
+     "key": "on",
+     "label": "On",
+     "default": true
+    },
+    {
+     "kind": "list",
+     "key": "show",
+     "label": "Show",
+     "options": [
+      "A",
+      "B"
+     ],
+     "default": 1
+    },
+    {
+     "kind": "number",
+     "key": "n",
+     "label": "N",
+     "low": 1,
+     "high": 10,
+     "default": 5
+    }
+   ]
+  }
+ },
+ {
+  "what": "no name",
+  "why": "name is missing",
+  "declaration": {
+   "version": 1,
+   "id": "shop",
+   "name": "",
+   "rows": [
+    {
+     "kind": "switch",
+     "key": "on",
+     "label": "On",
+     "default": true
+    },
+    {
+     "kind": "list",
+     "key": "show",
+     "label": "Show",
+     "options": [
+      "A",
+      "B"
+     ],
+     "default": 1
+    },
+    {
+     "kind": "number",
+     "key": "n",
+     "label": "N",
+     "low": 1,
+     "high": 10,
+     "default": 5
+    }
+   ]
+  }
+ },
+ {
+  "what": "line break in name",
+  "why": "name is missing",
+  "declaration": {
+   "version": 1,
+   "id": "shop",
+   "name": "a\nb",
+   "rows": [
+    {
+     "kind": "switch",
+     "key": "on",
+     "label": "On",
+     "default": true
+    },
+    {
+     "kind": "list",
+     "key": "show",
+     "label": "Show",
+     "options": [
+      "A",
+      "B"
+     ],
+     "default": 1
+    },
+    {
+     "kind": "number",
+     "key": "n",
+     "label": "N",
+     "low": 1,
+     "high": 10,
+     "default": 5
+    }
+   ]
+  }
+ },
+ {
+  "what": "name too long",
+  "why": "name is missing",
+  "declaration": {
+   "version": 1,
+   "id": "shop",
+   "name": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+   "rows": [
+    {
+     "kind": "switch",
+     "key": "on",
+     "label": "On",
+     "default": true
+    },
+    {
+     "kind": "list",
+     "key": "show",
+     "label": "Show",
+     "options": [
+      "A",
+      "B"
+     ],
+     "default": 1
+    },
+    {
+     "kind": "number",
+     "key": "n",
+     "label": "N",
+     "low": 1,
+     "high": 10,
+     "default": 5
+    }
+   ]
+  }
+ },
+ {
+  "what": "no rows",
+  "why": "rows must be",
+  "declaration": {
+   "version": 1,
+   "id": "shop",
+   "name": "Shop",
+   "rows": []
+  }
+ },
+ {
+  "what": "too many rows",
+  "why": "rows must be",
+  "declaration": {
+   "version": 1,
+   "id": "shop",
+   "name": "Shop",
+   "rows": [
+    {
+     "kind": "switch",
+     "key": "k0",
+     "label": "On",
+     "default": true
+    },
+    {
+     "kind": "switch",
+     "key": "k1",
+     "label": "On",
+     "default": true
+    },
+    {
+     "kind": "switch",
+     "key": "k2",
+     "label": "On",
+     "default": true
+    },
+    {
+     "kind": "switch",
+     "key": "k3",
+     "label": "On",
+     "default": true
+    },
+    {
+     "kind": "switch",
+     "key": "k4",
+     "label": "On",
+     "default": true
+    },
+    {
+     "kind": "switch",
+     "key": "k5",
+     "label": "On",
+     "default": true
+    },
+    {
+     "kind": "switch",
+     "key": "k6",
+     "label": "On",
+     "default": true
+    },
+    {
+     "kind": "switch",
+     "key": "k7",
+     "label": "On",
+     "default": true
+    },
+    {
+     "kind": "switch",
+     "key": "k8",
+     "label": "On",
+     "default": true
+    },
+    {
+     "kind": "switch",
+     "key": "k9",
+     "label": "On",
+     "default": true
+    },
+    {
+     "kind": "switch",
+     "key": "k10",
+     "label": "On",
+     "default": true
+    },
+    {
+     "kind": "switch",
+     "key": "k11",
+     "label": "On",
+     "default": true
+    },
+    {
+     "kind": "switch",
+     "key": "k12",
+     "label": "On",
+     "default": true
+    },
+    {
+     "kind": "switch",
+     "key": "k13",
+     "label": "On",
+     "default": true
+    },
+    {
+     "kind": "switch",
+     "key": "k14",
+     "label": "On",
+     "default": true
+    },
+    {
+     "kind": "switch",
+     "key": "k15",
+     "label": "On",
+     "default": true
+    },
+    {
+     "kind": "switch",
+     "key": "k16",
+     "label": "On",
+     "default": true
+    },
+    {
+     "kind": "switch",
+     "key": "k17",
+     "label": "On",
+     "default": true
+    },
+    {
+     "kind": "switch",
+     "key": "k18",
+     "label": "On",
+     "default": true
+    },
+    {
+     "kind": "switch",
+     "key": "k19",
+     "label": "On",
+     "default": true
+    },
+    {
+     "kind": "switch",
+     "key": "k20",
+     "label": "On",
+     "default": true
+    },
+    {
+     "kind": "switch",
+     "key": "k21",
+     "label": "On",
+     "default": true
+    },
+    {
+     "kind": "switch",
+     "key": "k22",
+     "label": "On",
+     "default": true
+    },
+    {
+     "kind": "switch",
+     "key": "k23",
+     "label": "On",
+     "default": true
+    },
+    {
+     "kind": "switch",
+     "key": "k24",
+     "label": "On",
+     "default": true
+    },
+    {
+     "kind": "switch",
+     "key": "k25",
+     "label": "On",
+     "default": true
+    },
+    {
+     "kind": "switch",
+     "key": "k26",
+     "label": "On",
+     "default": true
+    },
+    {
+     "kind": "switch",
+     "key": "k27",
+     "label": "On",
+     "default": true
+    },
+    {
+     "kind": "switch",
+     "key": "k28",
+     "label": "On",
+     "default": true
+    },
+    {
+     "kind": "switch",
+     "key": "k29",
+     "label": "On",
+     "default": true
+    },
+    {
+     "kind": "switch",
+     "key": "k30",
+     "label": "On",
+     "default": true
+    },
+    {
+     "kind": "switch",
+     "key": "k31",
+     "label": "On",
+     "default": true
+    },
+    {
+     "kind": "switch",
+     "key": "k32",
+     "label": "On",
+     "default": true
+    },
+    {
+     "kind": "switch",
+     "key": "k33",
+     "label": "On",
+     "default": true
+    },
+    {
+     "kind": "switch",
+     "key": "k34",
+     "label": "On",
+     "default": true
+    },
+    {
+     "kind": "switch",
+     "key": "k35",
+     "label": "On",
+     "default": true
+    },
+    {
+     "kind": "switch",
+     "key": "k36",
+     "label": "On",
+     "default": true
+    },
+    {
+     "kind": "switch",
+     "key": "k37",
+     "label": "On",
+     "default": true
+    },
+    {
+     "kind": "switch",
+     "key": "k38",
+     "label": "On",
+     "default": true
+    },
+    {
+     "kind": "switch",
+     "key": "k39",
+     "label": "On",
+     "default": true
+    },
+    {
+     "kind": "switch",
+     "key": "k40",
+     "label": "On",
+     "default": true
+    },
+    {
+     "kind": "switch",
+     "key": "k41",
+     "label": "On",
+     "default": true
+    },
+    {
+     "kind": "switch",
+     "key": "k42",
+     "label": "On",
+     "default": true
+    },
+    {
+     "kind": "switch",
+     "key": "k43",
+     "label": "On",
+     "default": true
+    },
+    {
+     "kind": "switch",
+     "key": "k44",
+     "label": "On",
+     "default": true
+    },
+    {
+     "kind": "switch",
+     "key": "k45",
+     "label": "On",
+     "default": true
+    },
+    {
+     "kind": "switch",
+     "key": "k46",
+     "label": "On",
+     "default": true
+    },
+    {
+     "kind": "switch",
+     "key": "k47",
+     "label": "On",
+     "default": true
+    },
+    {
+     "kind": "switch",
+     "key": "k48",
+     "label": "On",
+     "default": true
+    },
+    {
+     "kind": "switch",
+     "key": "k49",
+     "label": "On",
+     "default": true
+    },
+    {
+     "kind": "switch",
+     "key": "k50",
+     "label": "On",
+     "default": true
+    },
+    {
+     "kind": "switch",
+     "key": "k51",
+     "label": "On",
+     "default": true
+    },
+    {
+     "kind": "switch",
+     "key": "k52",
+     "label": "On",
+     "default": true
+    },
+    {
+     "kind": "switch",
+     "key": "k53",
+     "label": "On",
+     "default": true
+    },
+    {
+     "kind": "switch",
+     "key": "k54",
+     "label": "On",
+     "default": true
+    },
+    {
+     "kind": "switch",
+     "key": "k55",
+     "label": "On",
+     "default": true
+    },
+    {
+     "kind": "switch",
+     "key": "k56",
+     "label": "On",
+     "default": true
+    },
+    {
+     "kind": "switch",
+     "key": "k57",
+     "label": "On",
+     "default": true
+    },
+    {
+     "kind": "switch",
+     "key": "k58",
+     "label": "On",
+     "default": true
+    },
+    {
+     "kind": "switch",
+     "key": "k59",
+     "label": "On",
+     "default": true
+    },
+    {
+     "kind": "switch",
+     "key": "k60",
+     "label": "On",
+     "default": true
+    },
+    {
+     "kind": "switch",
+     "key": "k61",
+     "label": "On",
+     "default": true
+    },
+    {
+     "kind": "switch",
+     "key": "k62",
+     "label": "On",
+     "default": true
+    },
+    {
+     "kind": "switch",
+     "key": "k63",
+     "label": "On",
+     "default": true
+    },
+    {
+     "kind": "switch",
+     "key": "k64",
+     "label": "On",
+     "default": true
+    },
+    {
+     "kind": "switch",
+     "key": "k65",
+     "label": "On",
+     "default": true
+    },
+    {
+     "kind": "switch",
+     "key": "k66",
+     "label": "On",
+     "default": true
+    },
+    {
+     "kind": "switch",
+     "key": "k67",
+     "label": "On",
+     "default": true
+    },
+    {
+     "kind": "switch",
+     "key": "k68",
+     "label": "On",
+     "default": true
+    },
+    {
+     "kind": "switch",
+     "key": "k69",
+     "label": "On",
+     "default": true
+    },
+    {
+     "kind": "switch",
+     "key": "k70",
+     "label": "On",
+     "default": true
+    },
+    {
+     "kind": "switch",
+     "key": "k71",
+     "label": "On",
+     "default": true
+    },
+    {
+     "kind": "switch",
+     "key": "k72",
+     "label": "On",
+     "default": true
+    },
+    {
+     "kind": "switch",
+     "key": "k73",
+     "label": "On",
+     "default": true
+    },
+    {
+     "kind": "switch",
+     "key": "k74",
+     "label": "On",
+     "default": true
+    },
+    {
+     "kind": "switch",
+     "key": "k75",
+     "label": "On",
+     "default": true
+    },
+    {
+     "kind": "switch",
+     "key": "k76",
+     "label": "On",
+     "default": true
+    },
+    {
+     "kind": "switch",
+     "key": "k77",
+     "label": "On",
+     "default": true
+    },
+    {
+     "kind": "switch",
+     "key": "k78",
+     "label": "On",
+     "default": true
+    },
+    {
+     "kind": "switch",
+     "key": "k79",
+     "label": "On",
+     "default": true
+    },
+    {
+     "kind": "switch",
+     "key": "k80",
+     "label": "On",
+     "default": true
+    },
+    {
+     "kind": "switch",
+     "key": "k81",
+     "label": "On",
+     "default": true
+    },
+    {
+     "kind": "switch",
+     "key": "k82",
+     "label": "On",
+     "default": true
+    },
+    {
+     "kind": "switch",
+     "key": "k83",
+     "label": "On",
+     "default": true
+    },
+    {
+     "kind": "switch",
+     "key": "k84",
+     "label": "On",
+     "default": true
+    },
+    {
+     "kind": "switch",
+     "key": "k85",
+     "label": "On",
+     "default": true
+    },
+    {
+     "kind": "switch",
+     "key": "k86",
+     "label": "On",
+     "default": true
+    },
+    {
+     "kind": "switch",
+     "key": "k87",
+     "label": "On",
+     "default": true
+    },
+    {
+     "kind": "switch",
+     "key": "k88",
+     "label": "On",
+     "default": true
+    },
+    {
+     "kind": "switch",
+     "key": "k89",
+     "label": "On",
+     "default": true
+    },
+    {
+     "kind": "switch",
+     "key": "k90",
+     "label": "On",
+     "default": true
+    },
+    {
+     "kind": "switch",
+     "key": "k91",
+     "label": "On",
+     "default": true
+    },
+    {
+     "kind": "switch",
+     "key": "k92",
+     "label": "On",
+     "default": true
+    },
+    {
+     "kind": "switch",
+     "key": "k93",
+     "label": "On",
+     "default": true
+    },
+    {
+     "kind": "switch",
+     "key": "k94",
+     "label": "On",
+     "default": true
+    },
+    {
+     "kind": "switch",
+     "key": "k95",
+     "label": "On",
+     "default": true
+    },
+    {
+     "kind": "switch",
+     "key": "k96",
+     "label": "On",
+     "default": true
+    },
+    {
+     "kind": "switch",
+     "key": "k97",
+     "label": "On",
+     "default": true
+    },
+    {
+     "kind": "switch",
+     "key": "k98",
+     "label": "On",
+     "default": true
+    },
+    {
+     "kind": "switch",
+     "key": "k99",
+     "label": "On",
+     "default": true
+    },
+    {
+     "kind": "switch",
+     "key": "k100",
+     "label": "On",
+     "default": true
+    },
+    {
+     "kind": "switch",
+     "key": "k101",
+     "label": "On",
+     "default": true
+    },
+    {
+     "kind": "switch",
+     "key": "k102",
+     "label": "On",
+     "default": true
+    },
+    {
+     "kind": "switch",
+     "key": "k103",
+     "label": "On",
+     "default": true
+    },
+    {
+     "kind": "switch",
+     "key": "k104",
+     "label": "On",
+     "default": true
+    },
+    {
+     "kind": "switch",
+     "key": "k105",
+     "label": "On",
+     "default": true
+    },
+    {
+     "kind": "switch",
+     "key": "k106",
+     "label": "On",
+     "default": true
+    },
+    {
+     "kind": "switch",
+     "key": "k107",
+     "label": "On",
+     "default": true
+    },
+    {
+     "kind": "switch",
+     "key": "k108",
+     "label": "On",
+     "default": true
+    },
+    {
+     "kind": "switch",
+     "key": "k109",
+     "label": "On",
+     "default": true
+    },
+    {
+     "kind": "switch",
+     "key": "k110",
+     "label": "On",
+     "default": true
+    },
+    {
+     "kind": "switch",
+     "key": "k111",
+     "label": "On",
+     "default": true
+    },
+    {
+     "kind": "switch",
+     "key": "k112",
+     "label": "On",
+     "default": true
+    },
+    {
+     "kind": "switch",
+     "key": "k113",
+     "label": "On",
+     "default": true
+    },
+    {
+     "kind": "switch",
+     "key": "k114",
+     "label": "On",
+     "default": true
+    },
+    {
+     "kind": "switch",
+     "key": "k115",
+     "label": "On",
+     "default": true
+    },
+    {
+     "kind": "switch",
+     "key": "k116",
+     "label": "On",
+     "default": true
+    },
+    {
+     "kind": "switch",
+     "key": "k117",
+     "label": "On",
+     "default": true
+    },
+    {
+     "kind": "switch",
+     "key": "k118",
+     "label": "On",
+     "default": true
+    },
+    {
+     "kind": "switch",
+     "key": "k119",
+     "label": "On",
+     "default": true
+    },
+    {
+     "kind": "switch",
+     "key": "k120",
+     "label": "On",
+     "default": true
+    },
+    {
+     "kind": "switch",
+     "key": "k121",
+     "label": "On",
+     "default": true
+    },
+    {
+     "kind": "switch",
+     "key": "k122",
+     "label": "On",
+     "default": true
+    },
+    {
+     "kind": "switch",
+     "key": "k123",
+     "label": "On",
+     "default": true
+    },
+    {
+     "kind": "switch",
+     "key": "k124",
+     "label": "On",
+     "default": true
+    },
+    {
+     "kind": "switch",
+     "key": "k125",
+     "label": "On",
+     "default": true
+    },
+    {
+     "kind": "switch",
+     "key": "k126",
+     "label": "On",
+     "default": true
+    },
+    {
+     "kind": "switch",
+     "key": "k127",
+     "label": "On",
+     "default": true
+    },
+    {
+     "kind": "switch",
+     "key": "k128",
+     "label": "On",
+     "default": true
+    }
+   ]
+  }
+ },
+ {
+  "what": "key twice",
+  "why": "used twice",
+  "declaration": {
+   "version": 1,
+   "id": "shop",
+   "name": "Shop",
+   "rows": [
+    {
+     "kind": "switch",
+     "key": "on",
+     "label": "On",
+     "default": true
+    },
+    {
+     "kind": "switch",
+     "key": "on",
+     "label": "On",
+     "default": true
+    }
+   ]
+  }
+ },
+ {
+  "what": "bad key",
+  "why": "key must be",
+  "declaration": {
+   "version": 1,
+   "id": "shop",
+   "name": "Shop",
+   "rows": [
+    {
+     "kind": "switch",
+     "key": "a b",
+     "label": "On",
+     "default": true
+    }
+   ]
+  }
+ },
+ {
+  "what": "no label",
+  "why": "label is missing",
+  "declaration": {
+   "version": 1,
+   "id": "shop",
+   "name": "Shop",
+   "rows": [
+    {
+     "kind": "switch",
+     "key": "on",
+     "label": "",
+     "default": true
+    }
+   ]
+  }
+ },
+ {
+  "what": "help too long",
+  "why": "help must be",
+  "declaration": {
+   "version": 1,
+   "id": "shop",
+   "name": "Shop",
+   "rows": [
+    {
+     "kind": "switch",
+     "key": "on",
+     "label": "On",
+     "default": true,
+     "help": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+    }
+   ]
+  }
+ },
+ {
+  "what": "switch default",
+  "why": "true or false",
+  "declaration": {
+   "version": 1,
+   "id": "shop",
+   "name": "Shop",
+   "rows": [
+    {
+     "kind": "switch",
+     "key": "on",
+     "label": "On",
+     "default": 1
+    }
+   ]
+  }
+ },
+ {
+  "what": "one option",
+  "why": "2 to 96",
+  "declaration": {
+   "version": 1,
+   "id": "shop",
+   "name": "Shop",
+   "rows": [
+    {
+     "kind": "list",
+     "key": "show",
+     "label": "Show",
+     "options": [
+      "A"
+     ],
+     "default": 1
+    }
+   ]
+  }
+ },
+ {
+  "what": "too many options",
+  "why": "2 to 96",
+  "declaration": {
+   "version": 1,
+   "id": "shop",
+   "name": "Shop",
+   "rows": [
+    {
+     "kind": "list",
+     "key": "show",
+     "label": "Show",
+     "options": [
+      "0",
+      "1",
+      "2",
+      "3",
+      "4",
+      "5",
+      "6",
+      "7",
+      "8",
+      "9",
+      "10",
+      "11",
+      "12",
+      "13",
+      "14",
+      "15",
+      "16",
+      "17",
+      "18",
+      "19",
+      "20",
+      "21",
+      "22",
+      "23",
+      "24",
+      "25",
+      "26",
+      "27",
+      "28",
+      "29",
+      "30",
+      "31",
+      "32",
+      "33",
+      "34",
+      "35",
+      "36",
+      "37",
+      "38",
+      "39",
+      "40",
+      "41",
+      "42",
+      "43",
+      "44",
+      "45",
+      "46",
+      "47",
+      "48",
+      "49",
+      "50",
+      "51",
+      "52",
+      "53",
+      "54",
+      "55",
+      "56",
+      "57",
+      "58",
+      "59",
+      "60",
+      "61",
+      "62",
+      "63",
+      "64",
+      "65",
+      "66",
+      "67",
+      "68",
+      "69",
+      "70",
+      "71",
+      "72",
+      "73",
+      "74",
+      "75",
+      "76",
+      "77",
+      "78",
+      "79",
+      "80",
+      "81",
+      "82",
+      "83",
+      "84",
+      "85",
+      "86",
+      "87",
+      "88",
+      "89",
+      "90",
+      "91",
+      "92",
+      "93",
+      "94",
+      "95",
+      "96"
+     ],
+     "default": 1
+    }
+   ]
+  }
+ },
+ {
+  "what": "empty option",
+  "why": "every option",
+  "declaration": {
+   "version": 1,
+   "id": "shop",
+   "name": "Shop",
+   "rows": [
+    {
+     "kind": "list",
+     "key": "show",
+     "label": "Show",
+     "options": [
+      "A",
+      ""
+     ],
+     "default": 1
+    }
+   ]
+  }
+ },
+ {
+  "what": "list default",
+  "why": "option's place",
+  "declaration": {
+   "version": 1,
+   "id": "shop",
+   "name": "Shop",
+   "rows": [
+    {
+     "kind": "list",
+     "key": "show",
+     "label": "Show",
+     "options": [
+      "A",
+      "B"
+     ],
+     "default": 3
+    }
+   ]
+  }
+ },
+ {
+  "what": "list default half",
+  "why": "option's place",
+  "declaration": {
+   "version": 1,
+   "id": "shop",
+   "name": "Shop",
+   "rows": [
+    {
+     "kind": "list",
+     "key": "show",
+     "label": "Show",
+     "options": [
+      "A",
+      "B"
+     ],
+     "default": 1.5
+    }
+   ]
+  }
+ },
+ {
+  "what": "low not below high",
+  "why": "low below high",
+  "declaration": {
+   "version": 1,
+   "id": "shop",
+   "name": "Shop",
+   "rows": [
+    {
+     "kind": "number",
+     "key": "n",
+     "label": "N",
+     "low": 10,
+     "high": 10,
+     "default": 5
+    }
+   ]
+  }
+ },
+ {
+  "what": "number default",
+  "why": "from low to high",
+  "declaration": {
+   "version": 1,
+   "id": "shop",
+   "name": "Shop",
+   "rows": [
+    {
+     "kind": "number",
+     "key": "n",
+     "label": "N",
+     "low": 1,
+     "high": 10,
+     "default": 11
+    }
+   ]
+  }
+ },
+ {
+  "what": "unknown kind",
+  "why": "kind must be",
+  "declaration": {
+   "version": 1,
+   "id": "shop",
+   "name": "Shop",
+   "rows": [
+    {
+     "kind": "wheel",
+     "key": "on",
+     "label": "On",
+     "default": true
+    }
+   ]
+  }
+ },
+ {
+  "what": "no version",
+  "why": "version is missing",
+  "declaration": {
+   "id": "shop",
+   "name": "Shop",
+   "rows": [
+    {
+     "kind": "switch",
+     "key": "on",
+     "label": "On",
+     "default": true
+    },
+    {
+     "kind": "list",
+     "key": "show",
+     "label": "Show",
+     "options": [
+      "A",
+      "B"
+     ],
+     "default": 1
+    },
+    {
+     "kind": "number",
+     "key": "n",
+     "label": "N",
+     "low": 1,
+     "high": 10,
+     "default": 5
+    }
+   ]
+  },
+  "plugin_only": true
+ },
+ {
+  "what": "newer version",
+  "why": "newer Mod Settings",
+  "declaration": {
+   "version": 2,
+   "id": "shop",
+   "name": "Shop",
+   "rows": [
+    {
+     "kind": "switch",
+     "key": "on",
+     "label": "On",
+     "default": true
+    },
+    {
+     "kind": "list",
+     "key": "show",
+     "label": "Show",
+     "options": [
+      "A",
+      "B"
+     ],
+     "default": 1
+    },
+    {
+     "kind": "number",
+     "key": "n",
+     "label": "N",
+     "low": 1,
+     "high": 10,
+     "default": 5
+    }
+   ]
+  },
+  "plugin_only": true
+ },
+ {
+  "what": "unknown field",
+  "why": "",
+  "declaration": {
+   "version": 1,
+   "id": "shop",
+   "name": "Shop",
+   "rows": [
+    {
+     "kind": "switch",
+     "key": "on",
+     "label": "On",
+     "default": true
+    },
+    {
+     "kind": "list",
+     "key": "show",
+     "label": "Show",
+     "options": [
+      "A",
+      "B"
+     ],
+     "default": 1
+    },
+    {
+     "kind": "number",
+     "key": "n",
+     "label": "N",
+     "low": 1,
+     "high": 10,
+     "default": 5
+    }
+   ],
+   "colour": "red"
+  },
+  "plugin_only": true
+ },
+ {
+  "what": "file ../x.txt",
+  "why": "file must be",
+  "declaration": {
+   "version": 1,
+   "id": "shop",
+   "name": "Shop",
+   "rows": [
+    {
+     "kind": "switch",
+     "key": "on",
+     "label": "On",
+     "default": true
+    },
+    {
+     "kind": "list",
+     "key": "show",
+     "label": "Show",
+     "options": [
+      "A",
+      "B"
+     ],
+     "default": 1
+    },
+    {
+     "kind": "number",
+     "key": "n",
+     "label": "N",
+     "low": 1,
+     "high": 10,
+     "default": 5
+    }
+   ],
+   "file": "../x.txt"
+  },
+  "plugin_only": true
+ },
+ {
+  "what": "file C:/x.txt",
+  "why": "file must be",
+  "declaration": {
+   "version": 1,
+   "id": "shop",
+   "name": "Shop",
+   "rows": [
+    {
+     "kind": "switch",
+     "key": "on",
+     "label": "On",
+     "default": true
+    },
+    {
+     "kind": "list",
+     "key": "show",
+     "label": "Show",
+     "options": [
+      "A",
+      "B"
+     ],
+     "default": 1
+    },
+    {
+     "kind": "number",
+     "key": "n",
+     "label": "N",
+     "low": 1,
+     "high": 10,
+     "default": 5
+    }
+   ],
+   "file": "C:/x.txt"
+  },
+  "plugin_only": true
+ },
+ {
+  "what": "file /x.txt",
+  "why": "file must be",
+  "declaration": {
+   "version": 1,
+   "id": "shop",
+   "name": "Shop",
+   "rows": [
+    {
+     "kind": "switch",
+     "key": "on",
+     "label": "On",
+     "default": true
+    },
+    {
+     "kind": "list",
+     "key": "show",
+     "label": "Show",
+     "options": [
+      "A",
+      "B"
+     ],
+     "default": 1
+    },
+    {
+     "kind": "number",
+     "key": "n",
+     "label": "N",
+     "low": 1,
+     "high": 10,
+     "default": 5
+    }
+   ],
+   "file": "/x.txt"
+  },
+  "plugin_only": true
+ },
+ {
+  "what": "file \\\\pc\\x.txt",
+  "why": "file must be",
+  "declaration": {
+   "version": 1,
+   "id": "shop",
+   "name": "Shop",
+   "rows": [
+    {
+     "kind": "switch",
+     "key": "on",
+     "label": "On",
+     "default": true
+    },
+    {
+     "kind": "list",
+     "key": "show",
+     "label": "Show",
+     "options": [
+      "A",
+      "B"
+     ],
+     "default": 1
+    },
+    {
+     "kind": "number",
+     "key": "n",
+     "label": "N",
+     "low": 1,
+     "high": 10,
+     "default": 5
+    }
+   ],
+   "file": "\\\\pc\\x.txt"
+  },
+  "plugin_only": true
+ },
+ {
+  "what": "file plugins/x.asi",
+  "why": "file must be",
+  "declaration": {
+   "version": 1,
+   "id": "shop",
+   "name": "Shop",
+   "rows": [
+    {
+     "kind": "switch",
+     "key": "on",
+     "label": "On",
+     "default": true
+    },
+    {
+     "kind": "list",
+     "key": "show",
+     "label": "Show",
+     "options": [
+      "A",
+      "B"
+     ],
+     "default": 1
+    },
+    {
+     "kind": "number",
+     "key": "n",
+     "label": "N",
+     "low": 1,
+     "high": 10,
+     "default": 5
+    }
+   ],
+   "file": "plugins/x.asi"
+  },
+  "plugin_only": true
+ },
+ {
+  "what": "needs outside",
+  "why": "needs must be",
+  "declaration": {
+   "version": 1,
+   "id": "shop",
+   "name": "Shop",
+   "rows": [
+    {
+     "kind": "switch",
+     "key": "on",
+     "label": "On",
+     "default": true
+    },
+    {
+     "kind": "list",
+     "key": "show",
+     "label": "Show",
+     "options": [
+      "A",
+      "B"
+     ],
+     "default": 1
+    },
+    {
+     "kind": "number",
+     "key": "n",
+     "label": "N",
+     "low": 1,
+     "high": 10,
+     "default": 5
+    }
+   ],
+   "needs": "../x"
+  },
+  "plugin_only": true
+ }
+]

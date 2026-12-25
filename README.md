@@ -1,16 +1,35 @@
 # Mod Settings
 
 Adds a **Mod Settings** row to GTA VI's pause menu. It opens the game's own Settings screen with one tab for
-each mod, so the game stays paused.
+each mod, so the game stays paused. Any mod can add a tab.
 
-For game build 1.0.2.1 with VISE 0.9.9 (0.9.7 works too). Cannot run beside Extras Menu: both change the same screen.
+For game build 1.0.2.1 with VISE 0.9.7 or newer.
 
-## Add settings to your mod
+## Install
 
-Luau, in `scripts\`. Call `register` at the top of your script, not from a tick:
+Copy `plugins\mod-settings.asi` and the folder `plugins\mod_settings\` into the game's `plugins\` folder (the one
+beside `vise_core.dll`). Take `extras_menu.asi` out: both change the same screen, and VISE lets only one do so.
+The settings of its three mods (Saved Outfits, Vehicle Trunk, Hair Control) are in Mod Settings too.
+
+## Add your mod
+
+Pick the way that fits your mod. All three give you the same tab.
+
+| Your mod | What to do |
+| --- | --- |
+| A Luau script | Use `scripts\lib\mod_settings.luau` |
+| A C++ plugin for VISE | Use `sdk\cpp\mod_settings.hpp` |
+| Anything that reads a `.txt`, `.ini` or `.cfg` | Ship a settings file. No code |
+
+There are three kinds of row: a **switch**, a **list** and a **number**.
+
+### Luau
+
+Put a copy of `mod_settings.luau` in your package's `scripts\lib\`. Your mod then also works for players who do
+not have Mod Settings: `get` gives the defaults, or the last values it heard.
 
 ```lua
-local ModSettings = require("mod_settings")
+local ModSettings = require("@/mod_settings") -- in a loose script: "mod_settings"
 
 local settings = ModSettings.register({
     id = "my_mod",       -- unique among mods: letters, digits, _ or -
@@ -25,40 +44,63 @@ local settings = ModSettings.register({
         vise.log(key .. " is now " .. tostring(value))
     end,
 })
+
+if settings.get("enabled") then ... end
+settings.set("enabled", false) -- when your mod changes it itself, say by a hotkey
 ```
 
-| Kind | Needs | `get` returns |
-| --- | --- | --- |
-| `switch` | `default` true or false | boolean |
-| `list` | `options` (2 to 32), `default` | the option's place, from 1 |
-| `number` | `low`, `high`, `default`, all whole numbers | number |
+`get` returns true or false for a switch, a number, or the option's place (from 1) for a list. Call `register` while
+the script loads. A mistake stops the script, and `vise.log` names the row and what is wrong.
 
-Every row has a `key` and a `label`; `help` is optional. Rows show in the order you give them.
+### C++
 
-- `settings.get(key)` reads a value. It is right from the moment `register` returns.
-- `settings.set(key, value)` is for changes your mod makes itself, such as a hotkey. It does not call `on_change`.
-- Values are saved for you, in your script's own saved data.
-- A change the player makes reaches your script when the game is unpaused, because VISE scripts do not run
-  while it is paused.
-- A mistake in the declaration stops your script loading, and `vise.log` names the row and what is wrong.
+Copy the two files of `sdk\cpp\` into your project. A whole plugin is in `examples\cpp_mod.cpp`.
 
-### Work without Mod Settings too
+```cpp
+static mod_settings::Mod settings("my_mod", "My Mod");
 
-`require` fails when a player does not have it. To keep your mod running:
+// in vise_plugin_init
+settings.toggle("enabled", "Enabled", true)
+    .list("show", "Show as", {"Fraction", "Percentage"}, 1)
+    .number("range", "Range", 5, 1, 10)
+    .on_change([](std::string_view key, int value) { /* ... */ })
+    .start(vise::Host(host));
 
-```lua
-local ok, ModSettings = pcall(require, "mod_settings")
-local settings = if ok then ModSettings.register(MY_SETTINGS) else nil
-local function range(): number
-    return if settings then settings.get("range") else 5
-end
+if (settings.get("enabled")) { /* ... */ } // from any thread
 ```
 
-## Limits
+### A settings file
 
-- 30 mods, 128 rows in one mod and 512 in all, 32 options in a list.
-- Switches, lists and whole numbers only: no text entry, buttons or key binding.
-- Texts show as written; there are no translations.
+If your mod reads lines like `range = 5` from a text file, describe them in
+`plugins\mod_settings\<your mod>.json` and ship that with your mod:
+
+```json
+{
+  "version": 1,
+  "id": "my_mod",
+  "name": "My Mod",
+  "file": "plugins/my_mod.ini",
+  "needs": "plugins/my_mod.asi",
+  "rows": [
+    { "kind": "switch", "key": "enabled", "label": "Enabled", "default": true },
+    { "kind": "number", "key": "range", "section": "Advanced", "label": "Range", "low": 1, "high": 10, "default": 5,
+      "help": "Restart the game to apply." }
+  ]
+}
+```
+
+Mod Settings changes only the value on that line. The rest of the file stays as it is, and the player's first
+version is kept as `my_mod.ini.before-mod-settings`. The three files in `plugins\mod_settings\` are examples.
+All fields are in [docs/FORMAT.md](docs/FORMAT.md).
+
+## Good to know
+
+- A value is saved the moment the player changes it. Your mod hears of it when the game is unpaused, because
+  VISE scripts do not run while it is paused. If the player quits first, it hears of it at the next start.
+- Add new options at the end of a list: what is saved is the option's place.
+- 30 mods, 128 rows in one mod and 512 in all, 96 options in a list.
+- VISE has room for 1024 different texts, all mods together. Rows beyond that stay hidden, and `vise.log` says so.
+- Whole numbers only. No text entry, buttons or key binding. No translations.
 
 ## Build and test
 
@@ -70,7 +112,14 @@ end
 python tests\run.py
 ```
 
-`build.cmd` also runs the C++ tests. `plugins\mod-settings.asi` goes in the game's `plugins\`, and
-`scripts\lib\mod_settings.luau` in `scripts\lib\`. `scripts\mod_settings_test.luau` is a test tab; do not ship it.
+`build.cmd` also runs the C++ tests and builds the example. `tests\cases.json` holds declarations that both
+libraries must judge alike.
+
+| File | What it holds |
+| --- | --- |
+| `src\settings.hpp` | The kinds of setting and their rules |
+| `src\store.hpp` | All mods' settings, their values, saving. No game in it |
+| `src\screen.hpp`, `src\pause_row.hpp` | The game's menu. All that a game update can break is here and in `src\sites.hpp` |
+| `src\mod_settings.cpp` | Joins them and talks to mods |
 
 Screen handling is adapted from Extras Menu by Vausito (MIT): see `THIRD-PARTY.txt`.

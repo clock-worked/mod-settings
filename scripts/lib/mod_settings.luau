@@ -1,8 +1,9 @@
 --!strict
--- Settings a mod declares appear in the game's Settings screen, under
--- "Mod Settings" in the pause menu (plugins/mod-settings.asi). Guide: README.md.
+-- Settings a mod declares appear in the game's Settings screen, under "Mod Settings"
+-- in the pause menu. Guide: README.md. Put a copy of this file in your own mod: it
+-- also works, with the values it knows, for players who do not have Mod Settings.
 --
---   local ModSettings = require("mod_settings")
+--   local ModSettings = require("@/mod_settings")   -- in a package; a loose script: "mod_settings"
 --   local settings = ModSettings.register({
 --       id = "my_mod", name = "My Mod",
 --       rows = {
@@ -14,9 +15,6 @@
 --   })
 --   settings.get("on")          --> true
 --   settings.set("on", false)   -- when the mod changes it itself, say by a hotkey
---
--- Values are kept in the mod's own saved data. A change the player makes arrives
--- when the game is unpaused. Call register while the script loads.
 
 local ModSettings = {}
 
@@ -43,50 +41,85 @@ export type Settings = {
     set: (string, any) -> (),
 }
 
-local MAX_ROWS, MAX_OPTIONS = 128, 32
-
-local function clean(text: string): string
-    return (string.gsub(text, "[\t\r\n]", " "))
-end
+local VERSION = 1 -- of the format, docs/FORMAT.md
+local MAX_ROWS, MAX_OPTIONS = 128, 96
 
 local function plain(id: any): boolean
     return type(id) == "string" and #id <= 48 and string.match(id, "^[%w_%-]+$") ~= nil
 end
 
 local function whole(value: any): boolean
-    return type(value) == "number" and value == math.floor(value)
+    return type(value) == "number" and value == math.floor(value) and math.abs(value) <= 1e9
 end
 
 local function words(value: any): boolean
-    return type(value) == "string" and value ~= ""
+    return type(value) == "string" and #value >= 1 and #value <= 255 and string.find(value, "%c") == nil
 end
 
--- A value as its row keeps it, or nil when it is not one.
-local function fit(row: Row, value: any): any
-    if row.kind == "switch" then
-        if type(value) == "boolean" then
-            return value
-        end
-        return nil
-    end
+local function between(value: any, low: number, high: number): any
     if type(value) ~= "number" or value ~= value then
         return nil
     end
-    local low = if row.kind == "list" then 1 else row.low :: number
-    local high = if row.kind == "list" then #(row.options :: { string }) else row.high :: number
-    return math.clamp(math.floor(value), low, high)
+    return math.floor(math.clamp(value, low, high))
 end
+
+-- Everything that depends on the kind of a row: what is wrong with its own fields, and
+-- a value as the row keeps it (nil when it is not one). The plugin has the same rules
+-- in src/settings.hpp; tests/cases.json holds both to them.
+local KINDS: { [string]: { problem: (any) -> string?, fit: (any, any) -> any } } = {
+    switch = {
+        problem = function(row)
+            return if type(row.default) == "boolean" then nil else "default must be true or false"
+        end,
+        fit = function(_, value)
+            return if type(value) == "boolean" then value else nil
+        end,
+    },
+    number = {
+        problem = function(row)
+            if not (whole(row.low) and whole(row.high) and row.low < row.high) then
+                return "low and high must be whole numbers, low below high"
+            end
+            if not (whole(row.default) and row.default >= row.low and row.default <= row.high) then
+                return "default must be a whole number from low to high"
+            end
+            return nil
+        end,
+        fit = function(row, value)
+            return between(value, row.low, row.high)
+        end,
+    },
+    list = {
+        problem = function(row)
+            if type(row.options) ~= "table" or #row.options < 2 or #row.options > MAX_OPTIONS then
+                return "options must be a list of 2 to " .. MAX_OPTIONS
+            end
+            for _, option in ipairs(row.options) do
+                if not words(option) then
+                    return "every option must be text"
+                end
+            end
+            if not (whole(row.default) and row.default >= 1 and row.default <= #row.options) then
+                return "default must be an option's place, from 1"
+            end
+            return nil
+        end,
+        fit = function(row, value)
+            return between(value, 1, #row.options)
+        end,
+    },
+}
 
 -- What is wrong with a declaration, for its author; nil when nothing is.
 function ModSettings.problem(mod: any): string?
     if type(mod) ~= "table" then
-        return "register needs a table"
+        return "not a declaration"
     end
     if not plain(mod.id) then
         return "id must be 1 to 48 letters, digits, _ or -"
     end
     if not words(mod.name) then
-        return "name is missing"
+        return "name is missing or too long"
     end
     if type(mod.rows) ~= "table" or #mod.rows == 0 or #mod.rows > MAX_ROWS then
         return "rows must be a list of 1 to " .. MAX_ROWS
@@ -106,64 +139,21 @@ function ModSettings.problem(mod: any): string?
         end
         seen[row.key] = true
         if not words(row.label) then
-            return at .. ": label is missing"
+            return at .. ": label is missing or too long"
         end
-        if row.help ~= nil and type(row.help) ~= "string" then
-            return at .. ": help must be text"
+        if row.help ~= nil and row.help ~= "" and not words(row.help) then
+            return at .. ": help must be text of at most 255 letters"
         end
-        if row.kind == "switch" then
-            if type(row.default) ~= "boolean" then
-                return at .. ": default must be true or false"
-            end
-        elseif row.kind == "number" then
-            if not (whole(row.low) and whole(row.high) and row.low < row.high) then
-                return at .. ": low and high must be whole numbers, low below high"
-            end
-            if not (whole(row.default) and row.default >= row.low and row.default <= row.high) then
-                return at .. ": default must be a whole number from low to high"
-            end
-        elseif row.kind == "list" then
-            if type(row.options) ~= "table" or #row.options < 2 or #row.options > MAX_OPTIONS then
-                return at .. ": options must be a list of 2 to " .. MAX_OPTIONS
-            end
-            for _, option in ipairs(row.options) do
-                if not words(option) then
-                    return at .. ": every option must be text"
-                end
-            end
-            if not (whole(row.default) and row.default >= 1 and row.default <= #row.options) then
-                return at .. ": default must be an option's place, from 1"
-            end
-        else
+        local kind = KINDS[row.kind]
+        if kind == nil then
             return at .. ': kind must be "switch", "number" or "list"'
+        end
+        local wrong = kind.problem(row)
+        if wrong ~= nil then
+            return at .. ": " .. wrong
         end
     end
     return nil
-end
-
-local function number(value: any): string
-    if type(value) == "boolean" then
-        return if value then "1" else "0"
-    end
-    return tostring(value)
-end
-
-function ModSettings.encode(mod: Mod, values: { [string]: any }): string
-    local lines = { table.concat({ "mod", mod.id, clean(mod.name) }, "\t") }
-    for _, row in ipairs(mod.rows) do
-        local fields = { row.kind :: string, row.key, clean(row.label), clean(row.help or ""),
-            number(values[row.key]), number(row.default) }
-        if row.kind == "number" then
-            table.insert(fields, tostring(row.low))
-            table.insert(fields, tostring(row.high))
-        elseif row.kind == "list" then
-            for _, option in ipairs(row.options :: { string }) do
-                table.insert(fields, clean(option))
-            end
-        end
-        table.insert(lines, table.concat(fields, "\t"))
-    end
-    return table.concat(lines, "\n")
 end
 
 function ModSettings.register(mod: Mod): Settings
@@ -172,24 +162,39 @@ function ModSettings.register(mod: Mod): Settings
         error("mod_settings: " .. problem, 2)
     end
 
+    -- The plugin owns the values and saves them. We keep the last ones we heard, so
+    -- `get` is right at once, and the mod still works when the plugin is not there.
     local values: { [string]: any } = {}
     local rows: { [string]: Row } = {}
-    local function saved_as(key: string): string
+    local declared: { any } = {}
+    local function kept_as(key: string): string
         return "mod_settings." .. mod.id .. "." .. key
     end
     for _, row in ipairs(mod.rows) do
         rows[row.key] = row
-        local saved = fit(row, vise.storage.get(saved_as(row.key)))
-        values[row.key] = if saved ~= nil then saved else row.default
+        local last = KINDS[row.kind].fit(row, vise.storage.get(kept_as(row.key)))
+        values[row.key] = if last ~= nil then last else row.default
+        table.insert(declared, {
+            kind = row.kind, key = row.key, label = row.label, help = row.help, default = row.default,
+            options = row.options, low = row.low, high = row.high, value = values[row.key],
+        })
     end
 
-    local function declare()
-        vise.events.emit("mod-settings:declare", ModSettings.encode(mod, values))
-    end
-
-    local function keep(key: string, value: any)
+    local function keep(key: string, value: any): boolean
+        if values[key] == value then
+            return false
+        end
         values[key] = value
-        vise.storage.set(saved_as(key), value)
+        vise.storage.set(kept_as(key), value)
+        return true
+    end
+
+    local function heard(key: any, value: any)
+        local row = rows[key]
+        local fitted = if row ~= nil then KINDS[row.kind].fit(row, value) else nil
+        if fitted ~= nil and keep(key, fitted) and mod.on_change ~= nil then
+            mod.on_change(key, fitted)
+        end
     end
 
     local function known(key: string): Row
@@ -200,32 +205,31 @@ function ModSettings.register(mod: Mod): Settings
         return row
     end
 
-    vise.events.on("mod-settings:changed", function(change: any)
-        if type(change) ~= "table" or change.mod ~= mod.id then
-            return
-        end
-        local row = rows[change.key]
-        if row == nil then
-            return
-        end
-        local value: any = change.value
-        if row.kind == "switch" then
-            value = value == 1
-        end
-        value = fit(row, value)
-        if value == nil or value == values[row.key] then
-            return
-        end
-        keep(row.key, value)
-        if mod.on_change ~= nil then
-            mod.on_change(row.key, value)
+    local function on(event: string, what: (any) -> ())
+        vise.events.on("mod-settings:" .. event, function(payload: any)
+            if type(payload) == "table" and payload.mod == mod.id then
+                what(payload)
+            end
+        end)
+    end
+    on("changed", function(change)
+        heard(change.key, change.value)
+    end)
+    on("values", function(all)
+        if type(all.values) == "table" then
+            for _, row in ipairs(mod.rows) do
+                heard(row.key, all.values[row.key])
+            end
         end
     end)
+    on("refused", function(answer)
+        vise.log("mod_settings: " .. mod.id .. " is not in the menu: " .. tostring(answer.why))
+    end)
 
-    declare()
+    vise.events.emit("mod-settings:declare", { version = VERSION, id = mod.id, name = mod.name, rows = declared })
     vise.on_unload(function(reason: string)
         if reason ~= "shutdown" then
-            vise.events.emit("mod-settings:remove", mod.id)
+            vise.events.emit("mod-settings:remove", { mod = mod.id })
         end
     end)
 
@@ -235,13 +239,13 @@ function ModSettings.register(mod: Mod): Settings
             return values[key]
         end,
         set = function(key: string, value: any)
-            local fitted = fit(known(key), value)
+            local row = known(key)
+            local fitted = KINDS[row.kind].fit(row, value)
             if fitted == nil then
                 error("mod_settings: " .. mod.id .. "." .. key .. " cannot be " .. tostring(value), 2)
             end
-            if fitted ~= values[key] then
-                keep(key, fitted)
-                declare()
+            if keep(key, fitted) then
+                vise.events.emit("mod-settings:set", { mod = mod.id, key = key, value = fitted })
             end
         end,
     }
