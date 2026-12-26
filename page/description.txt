@@ -1,40 +1,41 @@
-Your mods' settings, in the game's own menu. **Mod Settings** adds a row to the pause menu that opens GTA VI's Settings screen with one tab for each mod.
+One place for your mods' settings. **Mod Settings** gives each mod a page in the pause menu, in the **VISE Plugins** list where other plugins already have theirs.
 
 ## What it does
 
-- A **Mod Settings** row in the pause menu, with a gear icon
-- The game's real switches, lists and sliders. The game stays paused
+- A line for each mod in **VISE Plugins**, and a page with its switches, lists and sliders
+- Controller, keyboard and mouse. The game stays paused
+- Help for every setting, and one press to go back to the defaults
 - Changes are saved at once, so quitting right after loses nothing
-- The normal Settings row still opens the normal settings
+- A gear icon beside VISE Plugins, the only thing it changes in the game
 
 ## How to use it
 
-1. Pause the game and pick **Mod Settings**.
-2. Choose a mod's tab, the same way as in the game's own Settings.
-3. Change what you like. The text under the list explains the highlighted row.
+1. Pause the game and pick **VISE Plugins**.
+2. Pick a mod.
+3. Change what you like. The text on the right explains the chosen row.
 4. Go back. It is already saved, there is no Apply button.
 5. If the text says "Restart the game to apply", the mod uses the new value from the next start.
 
-No tab for a mod? Adding one is up to its author, and the mod works fine without it.
+A mod is not there? Adding one is up to its author, and the mod works fine without it.
 
 ## What you see in it
 
-A tab appears for each installed mod that supports it. These work from day one:
+Each installed mod that supports it is listed. These work from day one:
 
 - **Vehicle Trunk**, for [Extended Trunk Outfits](https://gta6-mods.fr/en/extended-trunk-outfits/)
 - **Hair Control**, for [Hair Control](https://gta6-mods.fr/en/hair-control/)
 - **Saved Outfits**, for [More Saved Outfits and Rename](https://gta6-mods.fr/en/more-saved-outfits-and-rename/)
 
-These three mods are by **Vause**, who agreed to have tabs for them here. They are not included. **Something wrong in the menu? Tell me, not Vause:** the menu is mine. They read their settings when the game starts, so restart after a change. With none of them installed, the screen has nothing to show yet.
+These three mods are by **Vause**, who agreed to have them here. They are not included. **Something wrong in the menu? Tell me, not Vause:** the menu is mine. They read their settings when the game starts, so restart after a change. With none of them installed, there is nothing to show yet.
 
 ## For mod developers
 
-Give your mod its own tab. Pick the way that fits it:
+Give your mod its own page. Pick the way that fits it:
 
 **Your mod reads a .txt, .ini or .cfg** (no code)
-1. Write one JSON file with your tab's name, your settings file and its rows.
+1. Write one JSON file with your mod's name, your settings file and its rows.
 2. Ship it with your mod as `plugins/mod_settings/your_mod.json`.
-3. Start the game. The tab is there, and changes are written to your own file.
+3. Start the game. The page is there, and changes are written to your own file.
 
 **A Luau script**
 1. Put `mod_settings.luau` in your package's `scripts/lib` folder.
@@ -52,10 +53,8 @@ Full guide, examples and SDK: https://github.com/clock-worked/mod-settings
 
 ## Requirements
 
-- **GTA VI build 1.0.2.1** on PC
-- **[VISE](https://github.com/letilav0/VISE/releases/latest)**. Tested in game with VISE 0.9.10 on LMB 0.8.1
+- **[VISE](https://github.com/letilav0/VISE/releases/latest)** 0.9.8 or newer. Tested in game with 1.0.0
 
-> **Pick one: Mod Settings or Extras Menu.** They change the same screen and cannot run together. The same probably goes for Native Settings.
 > **Do not put this mod in the `mods` folder.** It runs through VISE.
 
 ## Good to know
@@ -66,4 +65,4 @@ Full guide, examples and SDK: https://github.com/clock-worked/mod-settings
 
 ## Credits
 
-Screen handling adapted from **Extras Menu** by Vausito (MIT), with knowledge from **ViceHook** (MIT).
+The page follows the look of **VISE**'s own settings page (MIT). The settings files describe mods by **Vausito**, partly in the words of Extras Menu (MIT).

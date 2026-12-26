@@ -1,17 +1,22 @@
 # Mod Settings
 
-Adds a **Mod Settings** row to GTA VI's pause menu. It opens the game's own Settings screen with one tab for
-each mod, so the game stays paused. Any mod can add a tab.
+One place for your mods' settings: each mod gets a line in the pause menu's **VISE Plugins** list, next to the
+plugins that bring a page of their own. Picking it opens a page with that mod's switches, lists and sliders, while
+the game stays paused. Any mod can join.
 
-For game build 1.0.2.1 with VISE 0.9.7 or newer.
+For VISE 0.9.8 or newer; tested in game with 1.0.0. The only thing it changes in the game is the icon beside VISE Plugins, a gear, and
+only on build 1.0.2.1.
+
+![VISE Plugins in the pause menu, and the list it opens](docs/images/menu.png)
+
+![The page of a mod: a switch, a slider and the help text](docs/images/page.png)
 
 ## Install
 
 Extract the zip into the folder with your launcher's `.exe` (the one with `vise_core.dll`). You should then have
 `plugins\mod-settings.asi`, the folder `plugins\mod_settings\` and `scripts\lib\mod_settings.luau`.
 
-Take `extras_menu.asi` out of `plugins\`: both change the same screen, and VISE lets only one do so.
-The settings of its three mods, all by Vausito, are in Mod Settings too:
+These mods, all by Vausito, have a page from the start:
 
 - Vehicle Trunk: [Extended Trunk Outfits](https://gta6-mods.fr/en/extended-trunk-outfits/)
 - Hair Control: [Hair Control](https://gta6-mods.fr/en/hair-control/)
@@ -21,16 +26,15 @@ They are not included. Report bugs in the menu here, not to Vausito.
 
 ## Use it
 
-1. Pause the game and pick **Mod Settings**.
-2. Choose a mod's tab, the same way as in the game's own Settings.
-3. Change what you like. The text under the list explains the highlighted row.
-4. Go back. It is already saved. If the text says "Restart the game to apply", the mod uses it from the next start.
+1. Pause the game and pick **VISE Plugins**, then a mod.
+2. Change what you like, with a controller, the keyboard or the mouse. The text on the right explains the chosen row.
+3. Go back. It is already saved. If the text says "Restart the game to apply", the mod uses it from the next start.
 
-A mod has a tab only if its author added one, or a settings file for it is in `plugins\mod_settings\`.
+A mod is in the list only if its author added it, or a settings file for it is in `plugins\mod_settings\`.
 
 ## For developers: add your mod
 
-Pick the way that fits your mod. All three give you the same tab. The files are in this repository and in
+Pick the way that fits your mod. All three give you the same page. The files are in this repository and in
 `Mod-Settings-SDK-<version>.zip`.
 
 | Your mod | What to do |
@@ -40,6 +44,9 @@ Pick the way that fits your mod. All three give you the same tab. The files are 
 | Anything that reads a `.txt`, `.ini` or `.cfg` | Ship a settings file. No code |
 
 There are three kinds of row: a **switch**, a **list** and a **number**.
+
+Want a page in your own look instead? [docs/LOOK.md](docs/LOOK.md) says what you can change here, and how to hook a page
+you draw yourself into the same list, with an example to copy.
 
 ### Luau
 
@@ -51,12 +58,12 @@ local ModSettings = require("@/mod_settings") -- in a loose script: "mod_setting
 
 local settings = ModSettings.register({
     id = "my_mod",       -- unique among mods: letters, digits, _ or -
-    name = "My Mod",     -- the tab's title, keep it short
+    name = "My Mod",     -- its line in the list, keep it short
     rows = {
         { kind = "switch", key = "enabled", label = "Enabled", default = true },
         { kind = "list", key = "show", label = "Show as", options = { "Fraction", "Percentage" }, default = 1 },
         { kind = "number", key = "range", label = "Range", low = 1, high = 10, default = 5,
-          help = "Shown under the list when the row is highlighted." },
+          help = "Shown beside the list when the row is chosen." },
     },
     on_change = function(key, value)
         vise.log(key .. " is now " .. tostring(value))
@@ -113,11 +120,11 @@ All fields are in [docs/FORMAT.md](docs/FORMAT.md).
 
 ## Good to know
 
-- A value is saved the moment the player changes it. Your mod hears of it when the game is unpaused, because
+- A value is saved as the player changes it (a slider once it rests). Your mod hears of it when the game is unpaused, because
   VISE scripts do not run while it is paused. If the player quits first, it hears of it at the next start.
 - Add new options at the end of a list: what is saved is the option's place.
 - 30 mods, 128 rows in one mod and 512 in all, 96 options in a list.
-- VISE has room for 1024 different texts, all mods together. Rows beyond that stay hidden, and `vise.log` says so.
+- VISE has 64 lines for all plugins together. A mod that has a page of its own under the same name gets "(Mod Settings)" behind it here.
 - Whole numbers only. No text entry, buttons or key binding. No translations.
 
 ## Build and test
@@ -130,16 +137,19 @@ All fields are in [docs/FORMAT.md](docs/FORMAT.md).
 python tests\run.py
 ```
 
-`build.cmd` also runs the C++ tests and builds the example. `tests\cases.json` holds declarations that both
+`build.cmd` also runs the C++ tests and builds the C++ examples. `python tests\picture.py out\page.txt out\page.png` makes a picture of
+the page the tests drew. `tests\cases.json` holds declarations that both
 libraries must judge alike.
 
 | File | What it holds |
 | --- | --- |
 | `src\settings.hpp` | The kinds of setting and their rules |
 | `src\store.hpp` | All mods' settings, their values, saving. No game in it |
-| `src\screen.hpp`, `src\pause_row.hpp` | The game's menu. All that a game update can break is here and in `src\sites.hpp` |
+| `src\page.hpp` | A mod's page: the buttons and the drawing. No game in it |
+| `src\input.hpp` | Reads the keyboard, mouse and controllers |
+| `src\icon.hpp`, `src\gear.hpp` | The gear beside VISE Plugins. The only part a game update can break; the row then keeps VISE's icon |
 | `src\mod_settings.cpp` | Joins them and talks to mods |
 
 ## License
 
-MIT. Copy the libraries into your mod, whatever its license. Screen handling is adapted from Extras Menu by Vausito (MIT): see `THIRD-PARTY.txt`.
+MIT. Copy the libraries into your mod, whatever its license. The page follows the look of VISE's own (MIT): see `THIRD-PARTY.txt`.

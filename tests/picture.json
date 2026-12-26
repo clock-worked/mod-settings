@@ -1,0 +1,8 @@
+{"version": 1, "id": "example", "name": "Example Mod", "rows": [
+  {"kind": "switch", "key": "on", "label": "Enabled", "default": true},
+  {"kind": "list", "key": "show", "label": "Show as", "options": ["Fraction", "Percentage"], "default": 2},
+  {"kind": "number", "key": "range", "label": "Range", "low": 1, "high": 100, "default": 65,
+   "help": "How far away the mod looks for things, in metres. A larger range finds more but may cost a little speed."},
+  {"kind": "switch", "key": "sound", "label": "Sounds", "default": false},
+  {"kind": "list", "key": "key", "label": "Open with", "options": ["Page Up", "Page Down", "Home", "End"], "default": 1}
+]}

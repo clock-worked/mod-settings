@@ -17,7 +17,7 @@ using mod_settings::Json;
 using Type = Json::Type;
 
 constexpr int kVersion = 1;
-constexpr int kMaxMods = 30;       // tabs: 30 were paged through in game
+constexpr int kMaxMods = 30;       // VISE has 64 lines for all plugins
 constexpr int kMaxSettings = 512;  // rows, all mods together
 constexpr int kMaxModSettings = 128;
 constexpr int kMaxOptions = 96;
@@ -68,7 +68,7 @@ inline bool words(const Json& j) // what the game can show
 }
 
 // Everything that depends on the kind of a setting. A new kind is a new one of these,
-// its row in screen.hpp, and an entry in KINDS of mod_settings.luau.
+// its row in page.hpp, and an entry in KINDS of mod_settings.luau.
 struct Rules {
     const char* name;
     std::string (*read)(const Json& row, Setting&);          // its own fields; what is wrong, or ""

@@ -16,7 +16,7 @@
       "kind": "number",
       "key": "saved_outfits",
       "label": "Saved outfits per character",
-      "help": "It can only go up here: a lower number deletes the outfits in the places you remove. To lower it, edit saved_outfits.txt. Restart the game to apply.",
+      "help": "A lower number deletes the outfits in the places you remove. To lower it, edit saved_outfits.txt. Restart the game to apply.",
       "low": 10,
       "high": 31,
       "default": 20,

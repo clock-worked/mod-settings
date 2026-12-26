@@ -1,7 +1,6 @@
 1. Install [VISE](https://github.com/letilav0/VISE/releases/latest) and start the game once to check that it works.
 2. Close the game.
 3. Extract the zip into the folder with your launcher's `.exe` (VODKA: the folder with `vodka.exe`; LMB: the `bin` folder). You should now have `plugins/mod-settings.asi` and the folder `plugins/mod_settings`.
-4. If you have Extras Menu, move `extras_menu.asi` out of the `plugins` folder.
-5. Start the game, open the pause menu and pick **Mod Settings**.
+4. Start the game, open the pause menu and pick **VISE Plugins**.
 
 **Uninstall:** close the game and delete `plugins/mod-settings.asi`, the folder `plugins/mod_settings` and `scripts/lib/mod_settings.luau`.

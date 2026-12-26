@@ -1,7 +1,7 @@
-**Mod Settings**: your mod gets its own tab in GTA VI's real Settings screen, opened from the pause menu.
+**Mod Settings**: your mod gets its own settings page in the pause menu's VISE Plugins list, without drawing one yourself.
 
 Your mod reads a .txt, .ini or .cfg? Ship one JSON file, no code. There's also a Luau library and a C++ header.
-Game 1.0.2.1, tested with VISE 0.9.10. It can't run together with Extras Menu.
+For VISE 0.9.8 or newer. The only thing it changes in the game is the icon beside VISE Plugins.
 
 Guide and download: https://github.com/clock-worked/mod-settings (MIT)
-Want a tab but no time? Tell me your mod's settings file and I'll write the JSON.
+Want a page but no time? Tell me your mod's settings file and I'll write the JSON.

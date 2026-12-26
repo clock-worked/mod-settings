@@ -9,10 +9,10 @@ something else.
 | --- | --- | --- |
 | `version` | needed | 1 |
 | `id` | needed | 1 to 48 letters, digits, `_` or `-`. Never change it: values are saved under it |
-| `name` | needed | The tab's title |
+| `name` | needed | Its line in the VISE Plugins list and the title of its page |
 | `rows` | needed | 1 to 128 rows, shown in this order |
 | `file` | | The mod's own `.txt`, `.ini` or `.cfg`, from the game folder. Values are then kept there and nowhere else |
-| `needs` | | A file that must exist, or the mod has no tab |
+| `needs` | | A file that must exist, or the mod is not listed |
 
 Every row:
 
@@ -21,7 +21,7 @@ Every row:
 | `kind` | needed | `switch`, `number` or `list` |
 | `key` | needed | As `id`; once in a mod |
 | `label` | needed | |
-| `help` | | Shown when the row is highlighted |
+| `help` | | Shown when the row is chosen |
 | `default` | needed | `true` or `false`; a whole number; or an option's place, from 1 |
 | `value` | | The value the mod knows. Used until something is saved here |
 | `low`, `high` | number | Whole numbers |
@@ -50,7 +50,7 @@ Over VISE's event bus. Payloads are JSON.
 | `mod-settings:refused` | plugin | It was not: `{"mod", "why"}` |
 | `mod-settings:changed` | plugin | The player changed one: `{"mod", "key", "value"}` |
 | `mod-settings:set` | mod | The mod changed one: `{"mod", "key", "value"}`. No answer |
-| `mod-settings:remove` | mod | `{"mod"}`: the tab goes, the saved values stay |
+| `mod-settings:remove` | mod | `{"mod"}`: its page goes, the saved values stay |
 
 A value is `true`/`false` for a switch and a number for the others. Without the plugin nothing answers.
 

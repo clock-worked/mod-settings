@@ -1,0 +1,423 @@
+// The page of one mod: its settings, what the player does with them, and how it looks.
+// It draws with VISE's drawing table and is told the buttons and the time, so tests run
+// it without the game. The look follows VISE's own settings page (MIT, see THIRD-PARTY.txt),
+// because both open from the same list.
+#pragma once
+
+#include "store.hpp"
+
+#include <vise.h>
+
+#include <array>
+#include <cmath>
+
+namespace page {
+
+using u32 = uint32_t;
+using u64 = uint64_t;
+
+enum Button : u32 { UP = 1, DOWN = 2, LEFT = 4, RIGHT = 8, ACCEPT = 16, BACK = 32, CLICK = 64 };
+enum class Pad { None, Xbox, PlayStation, Nintendo };
+
+struct Input {
+    u32 keys = 0, pad = 0;     // Buttons held now
+    Pad kind = Pad::None;      // the controller that is connected
+    float x = -1, y = -1;      // the mouse, in the units of the drawing table
+    int wheel = 0;             // rows to go down
+};
+
+struct Rect {
+    float x = 0, y = 0, w = 0, h = 0;
+    bool has(const Input& in) const { return in.x >= x && in.x < x + w && in.y >= y && in.y < y + h; }
+};
+
+struct Layout {
+    float w, h, s, left, width, right, top, row, about, about_w;
+    Layout(float vw, float vh) : w(vw), h(vh), s(std::min(vh / 1080, vw / 1500))
+    {
+        left = std::round(w * .022f), right = std::round(w * .978f);
+        width = std::round(w * .52f);
+        top = std::round(136 * s), row = std::round(56 * s);
+        about = left + width + 58 * s, about_w = std::max(100.f, right - about - 24 * s);
+    }
+    int rows() const { return std::max(1, static_cast<int>((h - 110 * s - top) / row)); }
+    Rect at(int line) const { return {left, top + line * row, width, row}; }
+    Rect track(int line) const // of a number
+    {
+        return {left + width * .5f, top + line * row, width * .5f - 100 * s, row};
+    }
+};
+
+class Page {
+public:
+    using Told = void (*)(int slot); // the player changed it, and it is saved
+
+    Page(settings::Store& store, Told told) : store_(store), told_(told) {}
+
+    bool open() const { return mod_ >= 0; }
+    int mod() const { return mod_; }
+
+    void show(int mod)
+    {
+        mod_ = mod;
+        chosen_ = first_ = 0;
+        waiting_ = dragged_ = -1;
+        way_ = 0, sure_ = 0;
+        started_ = closing_ = failed_ = false;
+        id_ = store_.mod(mod).id;
+        store_.refresh(); // the player may have edited a file
+    }
+
+    void leave() // saves what is not saved yet
+    {
+        keep();
+        mod_ = -1;
+    }
+
+    // One frame. False: the player is done, and the buttons that said so are up again.
+    bool frame(const Input& in, const vise_draw_api_v1& d, u64 now)
+    {
+        if (!open() || store_.mod(mod_).id != id_)
+            return false;
+        list();
+        const Layout l(d.viewport_width, d.viewport_height);
+        const u32 held = in.keys | in.pad;
+        if (!started_) {
+            started_ = true;
+            opened_ = now, was_ = held, x_ = in.x, y_ = in.y;
+            pad_ = in.kind != Pad::None && (in.pad || !in.keys);
+        }
+        const u32 pressed = held & ~std::exchange(was_, held);
+        const bool moved = in.x != x_ || in.y != y_;
+        x_ = in.x, y_ = in.y;
+        if (in.pad)
+            pad_ = true;
+        else if ((pressed & in.keys) || moved || in.wheel)
+            pad_ = false;
+        if (closing_ && !(held & (BACK | CLICK)))
+            return false;
+        if (!closing_)
+            act(in, held, pressed, moved, l, now);
+        if (waiting_ >= 0 && now - changed_ >= kSettleMs)
+            keep();
+        paint(d, l, pad_ ? in.kind : Pad::None, std::min(1.f, static_cast<float>(now - opened_ + 20) / 140));
+        return true;
+    }
+
+    int chosen() const { return chosen_; } // for tests: the row, the number of rows, a row's value
+    int count() const { return count_; }
+    int value(int k) const { return waiting_ == rows_[k] ? next_ : store_.at(rows_[k]).s.value; }
+
+private:
+    static constexpr u64 kSettleMs = 400, kRepeatMs = 320, kStepMs = 70, kFastMs = 1500, kSureMs = 4000;
+
+    const settings::Setting& at(int k) const { return store_.at(rows_[k]).s; }
+    bool on_reset() const { return count_ && chosen_ == count_; } // the last line
+
+    void list()
+    {
+        count_ = 0;
+        for (int i = 0; i < settings::kMaxSettings && count_ < settings::kMaxModSettings; ++i)
+            if (store_.at(i).mod == mod_ && store_.at(i).s.shown)
+                rows_[count_++] = i;
+        chosen_ = std::clamp(chosen_, 0, count_);
+    }
+
+    // A value being changed is saved once it rests, not at every step of a slider.
+    void propose(int k, int v, u64 now)
+    {
+        const settings::Setting& s = at(k);
+        if (waiting_ != rows_[k])
+            keep();
+        v = s.clamp(v);
+        if (s.raise_only)
+            v = std::max(v, s.value);
+        if (v == value(k))
+            return;
+        waiting_ = rows_[k], next_ = v, changed_ = now, failed_ = false;
+        if (s.kind == settings::Kind::Switch)
+            keep();
+    }
+    void keep()
+    {
+        const int i = std::exchange(waiting_, -1);
+        if (i < 0 || store_.at(i).mod != mod_ || store_.at(i).s.value == next_)
+            return;
+        if (store_.change(i, next_))
+            told_(i);
+        else
+            failed_ = true;
+    }
+
+    void step(int k, int by, bool fast, u64 now)
+    {
+        const settings::Setting& s = at(k);
+        if (s.kind == settings::Kind::Switch)
+            return propose(k, by > 0, now);
+        int v = value(k);
+        if (s.kind == settings::Kind::List)
+            v = by > 0 ? (v >= s.high ? s.low : v + 1) : (v <= s.low ? s.high : v - 1);
+        else
+            v = static_cast<int>(std::clamp<long long>(
+                v + by * (fast ? std::max(1ll, (0ll + s.high - s.low) / 40) : 1ll), s.low, s.high));
+        propose(k, v, now);
+    }
+
+    void reset(u64 now)
+    {
+        if (!sure_ || now - sure_ > kSureMs) {
+            sure_ = now;
+            return;
+        }
+        sure_ = 0;
+        for (int k = 0; k < count_; ++k) {
+            propose(k, at(k).normal, now);
+            keep();
+        }
+    }
+
+    void act(const Input& in, u32 held, u32 pressed, bool moved, const Layout& l, u64 now)
+    {
+        if (sure_ && now - sure_ > kSureMs)
+            sure_ = 0;
+        if (pressed & BACK) {
+            keep();
+            closing_ = true;
+            return;
+        }
+        // One direction at a time, again and again while it is held.
+        u32 go = pressed & (UP | DOWN | LEFT | RIGHT);
+        const u32 way = held & (UP | DOWN | LEFT | RIGHT);
+        if (way != way_)
+            way_ = way, since_ = now, again_ = now + kRepeatMs;
+        else if (way && now >= again_)
+            go = way, again_ = now + kStepMs;
+
+        const int lines = count_ + (count_ ? 1 : 0), before = chosen_;
+        const bool click = pressed & CLICK;
+        if (!(held & CLICK))
+            dragged_ = -1;
+        if (!lines)
+            return;
+        if (go & (UP | DOWN))
+            chosen_ = (chosen_ + (go & UP ? lines - 1 : 1)) % lines;
+        else if (in.wheel)
+            chosen_ = std::clamp(chosen_ + in.wheel, 0, lines - 1);
+        int under = -1;
+        for (int line = 0; line < l.rows() && first_ + line < lines; ++line)
+            if (l.at(line).has(in))
+                under = first_ + line;
+        if ((moved || click) && under >= 0 && dragged_ < 0)
+            chosen_ = under;
+        if (chosen_ != before)
+            keep(), sure_ = 0;
+        first_ = std::clamp(first_, std::max(0, chosen_ - l.rows() + 1), chosen_);
+        first_ = std::min(first_, std::max(0, lines - l.rows()));
+
+        const bool clicked = click && under == chosen_;
+        if (on_reset()) {
+            if ((pressed & ACCEPT) || clicked)
+                reset(now);
+            return;
+        }
+        const settings::Setting& s = at(chosen_);
+        const Rect track = l.track(chosen_ - first_);
+        if (go & (LEFT | RIGHT))
+            step(chosen_, go & RIGHT ? 1 : -1, now - since_ > kFastMs, now);
+        else if (s.kind == settings::Kind::Number) {
+            if (clicked && track.has(in))
+                dragged_ = chosen_;
+            if (dragged_ == chosen_)
+                propose(chosen_, s.low + static_cast<int>(std::lround(std::clamp((in.x - track.x) / track.w, 0.f, 1.f) *
+                                                                      (double(s.high) - s.low))), now);
+        } else if ((pressed & ACCEPT) || clicked) {
+            if (s.kind == settings::Kind::Switch)
+                propose(chosen_, !value(chosen_), now);
+            else // a click on the left arrow's side goes back
+                step(chosen_, clicked && in.x >= track.x && in.x < back_until_ ? -1 : 1, false, now);
+        }
+    }
+
+    // ---- drawing
+
+    struct Color {
+        float r, g, b;
+    };
+    static constexpr Color LIGHT{.98f, .97f, .99f}, SOFT{.92f, .86f, .95f}, DARK{.09f, .07f, .11f}, PINK{.937f, .459f, .663f};
+
+    static vise_str_view_t view(std::string_view s) { return {s.data(), s.size()}; }
+    static float measure(const vise_draw_api_v1& d, std::string_view s, float size, int weight)
+    {
+        float w = 0, h = 0;
+        d.measure_text_px(d.ctx, view(s), size, weight, &w, &h);
+        return w;
+    }
+    static void text(const vise_draw_api_v1& d, float x, float y, std::string_view s, float size, int weight, Color c,
+                     float a, int align = VISE_TEXT_ALIGN_LEFT)
+    {
+        d.draw_text_px(d.ctx, x, y, view(s), std::max(1.f, std::round(size)), weight, c.r, c.g, c.b, a, align);
+    }
+    static size_t whole(std::string_view s, size_t n) // never cuts a letter in two
+    {
+        while (n && n < s.size() && (s[n] & 0xC0) == 0x80)
+            --n;
+        return n;
+    }
+    static std::string fit(const vise_draw_api_v1& d, std::string_view s, float size, int weight, float room)
+    {
+        if (measure(d, s, size, weight) <= room)
+            return std::string(s);
+        size_t n = s.size();
+        std::string cut;
+        do {
+            n = whole(s, n - 1);
+            cut = std::string(s.substr(0, n)) + "...";
+        } while (n && measure(d, cut, size, weight) > room);
+        return cut;
+    }
+    static float paragraph(const vise_draw_api_v1& d, float x, float y, float room, std::string_view s, float size, Color c,
+                           float a) // where the next line would be
+    {
+        for (size_t from = 0; from < s.size();) {
+            size_t end = from;
+            for (size_t next = from; next < s.size();) {
+                next = std::min(s.find(' ', next + 1), s.size());
+                if (end > from && measure(d, s.substr(from, next - from), size, VISE_TEXT_WEIGHT_REGULAR) > room)
+                    break;
+                end = next;
+            }
+            text(d, x, y, fit(d, s.substr(from, end - from), size, VISE_TEXT_WEIGHT_REGULAR, room), size,
+                 VISE_TEXT_WEIGHT_REGULAR, c, a);
+            y += size * 1.5f;
+            from = end + 1;
+        }
+        return y;
+    }
+    static void key(const vise_draw_api_v1& d, float& right, float y, float s, std::string_view what, std::string_view name,
+                    float a)
+    {
+        const float size = std::round(15 * s), w = std::max(28 * s, measure(d, name, size, VISE_TEXT_WEIGHT_BOLD) + 16 * s);
+        d.draw_rect(d.ctx, right - w, y - 14 * s, w, 28 * s, .95f, .95f, .98f, a, name.size() == 1 ? 14 * s : 5 * s);
+        text(d, right - w / 2, y - 10 * s, name, size, VISE_TEXT_WEIGHT_BOLD, DARK, a, VISE_TEXT_ALIGN_CENTER);
+        right -= w + 10 * s;
+        text(d, right, y - 11 * s, what, 18 * s, VISE_TEXT_WEIGHT_SEMIBOLD, LIGHT, a, VISE_TEXT_ALIGN_RIGHT);
+        right -= measure(d, what, std::round(18 * s), VISE_TEXT_WEIGHT_SEMIBOLD) + 28 * s;
+    }
+
+    void line(const vise_draw_api_v1& d, const Layout& l, int k, float a)
+    {
+        const Rect r = l.at(k - first_);
+        const float s = l.s, middle = r.y + r.h / 2, end = r.x + r.w - 16 * s;
+        const bool chosen = k == chosen_, last = k == count_;
+        const Color ink = chosen ? DARK : SOFT;
+        if (chosen) {
+            const float solid = std::round(r.w * .4f);
+            d.draw_rect(d.ctx, r.x, r.y, solid, r.h, .99f, .98f, 1, .98f * a, 0);
+            d.draw_rect_gradient(d.ctx, r.x + solid, r.y, r.w - solid, r.h, .99f, .98f, 1, .98f * a, .84f, .79f, .88f,
+                                 .72f * a, VISE_GRADIENT_HORIZONTAL);
+        } else
+            d.draw_rect(d.ctx, r.x, r.y + r.h - 1, r.w, 1, 1, 1, 1, .14f * a, 0);
+        const int weight = chosen ? VISE_TEXT_WEIGHT_SEMIBOLD : VISE_TEXT_WEIGHT_REGULAR;
+        const Rect track = l.track(k - first_);
+        const auto label = [&](std::string_view words, float room) {
+            text(d, r.x + 16 * s, middle - 14 * s, fit(d, words, 20 * s, weight, room), 20 * s, weight, ink, a);
+        };
+        if (last)
+            return label(sure_ ? "Press again to reset this mod" : "Reset to defaults", r.w - 32 * s);
+        const settings::Setting& set = at(k);
+        const int v = value(k);
+        if (set.kind == settings::Kind::Switch) {
+            label(set.label, r.w - 150 * s);
+            const float w = std::round(48 * s), h = std::round(24 * s), x = end - w, y = middle - h / 2, pad = h * .15f,
+                        knob = h - 2 * pad;
+            const Color back = v ? PINK : chosen ? Color{.48f, .42f, .52f} : Color{.31f, .22f, .36f};
+            d.draw_rect(d.ctx, x, y, w, h, back.r, back.g, back.b, (v ? .96f : .65f) * a, h / 2);
+            d.draw_rect(d.ctx, v ? x + w - knob - pad : x + pad, y + pad, knob, knob, .99f, .98f, 1, a, knob / 2);
+            text(d, x - 12 * s, middle - 11 * s, v ? "ON" : "OFF", 16 * s, VISE_TEXT_WEIGHT_SEMIBOLD, ink, a,
+                 VISE_TEXT_ALIGN_RIGHT);
+            return;
+        }
+        label(set.label, r.w * .5f - 32 * s);
+        if (set.kind == settings::Kind::List) {
+            const std::string words =
+                "<   " + fit(d, set.option(v), 18 * s, VISE_TEXT_WEIGHT_SEMIBOLD, end - track.x - 60 * s) + "   >";
+            text(d, end, middle - 13 * s, words, 18 * s, VISE_TEXT_WEIGHT_SEMIBOLD, ink, a, VISE_TEXT_ALIGN_RIGHT);
+            if (chosen) {
+                const float w = measure(d, words, std::round(18 * s), VISE_TEXT_WEIGHT_SEMIBOLD);
+                back_until_ = end - w + std::max(30 * s, w * .3f);
+            }
+            return;
+        }
+        const float part = static_cast<float>((double(v) - set.low) / (double(set.high) - set.low)), thick = 6 * s;
+        const Color bed = chosen ? Color{.35f, .28f, .40f} : Color{1, 1, 1};
+        d.draw_rect(d.ctx, track.x, middle - thick / 2, track.w, thick, bed.r, bed.g, bed.b, (chosen ? .45f : .24f) * a, thick / 2);
+        if (part > 0)
+            d.draw_rect(d.ctx, track.x, middle - thick / 2, track.w * part, thick, PINK.r, PINK.g, PINK.b, a, thick / 2);
+        const Color grip = chosen ? DARK : LIGHT;
+        d.draw_rect(d.ctx, track.x + track.w * part - 5 * s, middle - 12 * s, 10 * s, 24 * s, grip.r, grip.g, grip.b, a, 3 * s);
+        text(d, end, middle - 13 * s, std::to_string(v), 18 * s, VISE_TEXT_WEIGHT_SEMIBOLD, ink, a, VISE_TEXT_ALIGN_RIGHT);
+    }
+
+    void paint(const vise_draw_api_v1& d, const Layout& l, Pad pad, float a)
+    {
+        const float s = l.s;
+        d.draw_rect_gradient(d.ctx, 0, 0, l.w, l.h, .486f, .255f, .467f, 1, .298f, .149f, .341f, 1, VISE_GRADIENT_VERTICAL);
+        text(d, l.left, 30 * s, "MOD SETTINGS", 17 * s, VISE_TEXT_WEIGHT_SEMIBOLD, {.96f, .72f, .84f}, a);
+        text(d, l.left, 54 * s, fit(d, store_.mod(mod_).name, 34 * s, VISE_TEXT_WEIGHT_BOLD, l.right - l.left), 34 * s,
+             VISE_TEXT_WEIGHT_BOLD, LIGHT, a);
+
+        const int lines = count_ + (count_ ? 1 : 0), shown = std::min(lines - first_, l.rows());
+        for (int k = first_; k < first_ + shown; ++k)
+            line(d, l, k, a);
+        if (!count_)
+            text(d, l.left, l.top + 8 * s, "This mod has nothing to set right now.", 20 * s, VISE_TEXT_WEIGHT_REGULAR, SOFT, a);
+        const float bar = l.left + l.width + 18 * s, whole_h = std::max(1, shown) * l.row;
+        d.draw_rect(d.ctx, bar, l.top, 3 * s, whole_h, 1, 1, 1, .2f * a, 1.5f * s);
+        if (lines > shown)
+            d.draw_rect(d.ctx, bar, l.top + whole_h * first_ / lines, 3 * s, whole_h * shown / lines, 1, 1, 1, .8f * a, 1.5f * s);
+
+        if (count_) {
+            const bool last = on_reset();
+            const std::string_view help = last ? "Puts every setting on this page back to how the mod came." : at(chosen_).help;
+            text(d, l.about, l.top + 4 * s,
+                 fit(d, last ? "Reset to defaults" : at(chosen_).label, 28 * s, VISE_TEXT_WEIGHT_BOLD, l.about_w), 28 * s,
+                 VISE_TEXT_WEIGHT_BOLD, LIGHT, a);
+            d.draw_rect_gradient(d.ctx, l.about, l.top + 46 * s, std::min(320 * s, l.about_w), 2 * s, PINK.r, PINK.g, PINK.b,
+                                 .9f * a, PINK.r, PINK.g, PINK.b, 0, VISE_GRADIENT_HORIZONTAL);
+            float y = paragraph(d, l.about, l.top + 62 * s, l.about_w, help, std::round(19 * s), SOFT, a);
+            if (!last && at(chosen_).raise_only)
+                paragraph(d, l.about, y + 10 * s, l.about_w, "This can only go up here.", std::round(17 * s), {1, .8f, .88f}, a);
+            text(d, l.left, l.h - 88 * s, std::to_string(chosen_ + 1) + "  /  " + std::to_string(lines), 17 * s,
+                 VISE_TEXT_WEIGHT_SEMIBOLD, SOFT, .85f * a);
+        }
+        const float foot = l.h - 38 * s;
+        if (failed_)
+            text(d, l.left, foot - 10 * s, "The last change could not be saved. vise.log says why.", 16 * s,
+                 VISE_TEXT_WEIGHT_SEMIBOLD, {1, .6f, .6f}, a);
+        else
+            text(d, l.left, foot - 10 * s, "Changes are saved automatically.", 16 * s, VISE_TEXT_WEIGHT_REGULAR, SOFT, .8f * a);
+
+        const bool sony = pad == Pad::PlayStation, nintendo = pad == Pad::Nintendo, keys = pad == Pad::None;
+        float right = l.right;
+        key(d, right, foot, s, "BACK", keys ? "ESC" : sony ? "O" : nintendo ? "A" : "B", a);
+        if (count_ && !on_reset() && at(chosen_).kind != settings::Kind::Switch)
+            key(d, right, foot, s, "CHANGE", keys ? "A / D" : "LEFT / RIGHT", a);
+        else if (count_)
+            key(d, right, foot, s, on_reset() ? "RESET" : "TOGGLE", keys ? "ENTER" : sony ? "X" : nintendo ? "B" : "A", a);
+    }
+
+    settings::Store& store_;
+    Told told_;
+    std::string id_;
+    int mod_ = -1;
+    std::array<int, settings::kMaxModSettings> rows_{}; // the slots shown, top to bottom
+    int count_ = 0, chosen_ = 0, first_ = 0;
+    int waiting_ = -1, next_ = 0; // the slot whose new value is not saved yet
+    int dragged_ = -1;
+    u32 was_ = 0, way_ = 0;
+    u64 opened_ = 0, changed_ = 0, since_ = 0, again_ = 0, sure_ = 0;
+    float x_ = 0, y_ = 0, back_until_ = 0;
+    bool started_ = false, closing_ = false, failed_ = false, pad_ = false;
+};
+
+} // namespace page

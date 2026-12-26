@@ -11,7 +11,7 @@ VISE_PLUGIN_ENTRY(const vise_host_api_v1* host, vise_plugin_info_v1* info)
     g_host = vise::Host(host);
     if (const auto status = vise::fill_info(info, "cpp-example", "1.0.0", "you"); status != VISE_OK)
         return status;
-    return settings.toggle("on", "Enabled", true, "Shown under the list when the row is highlighted.")
+    return settings.toggle("on", "Enabled", true, "Shown beside the list when the row is chosen.")
         .list("show", "Show as", {"Fraction", "Percentage"}, 1)
         .number("range", "Range", 5, 1, 10)
         .on_change([](std::string_view key, int value) {
