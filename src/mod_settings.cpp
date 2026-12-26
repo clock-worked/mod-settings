@@ -104,7 +104,7 @@ VISE_PLUGIN_ENTRY(const vise_host_api_v1* host, vise_plugin_info_v1* info) try
         return VISE_ERR_ALREADY_REGISTERED;
     if (!api.has_pause_menu() || !api.has_hooks())
         return VISE_ERR_NOT_SUPPORTED;
-    if (const auto status = vise::fill_info(info, "mod-settings", "0.2.0", "Chadwick2332"); status != VISE_OK)
+    if (const auto status = vise::fill_info(info, "mod-settings", "1.0.0", "Chadwick2332"); status != VISE_OK)
         return status;
     info->abi_minor = 9;
     g_host = api;

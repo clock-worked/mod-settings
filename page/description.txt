@@ -1,0 +1,69 @@
+Your mods' settings, in the game's own menu. **Mod Settings** adds a row to the pause menu that opens GTA VI's Settings screen with one tab for each mod.
+
+## What it does
+
+- A **Mod Settings** row in the pause menu, with a gear icon
+- The game's real switches, lists and sliders. The game stays paused
+- Changes are saved at once, so quitting right after loses nothing
+- The normal Settings row still opens the normal settings
+
+## How to use it
+
+1. Pause the game and pick **Mod Settings**.
+2. Choose a mod's tab, the same way as in the game's own Settings.
+3. Change what you like. The text under the list explains the highlighted row.
+4. Go back. It is already saved, there is no Apply button.
+5. If the text says "Restart the game to apply", the mod uses the new value from the next start.
+
+No tab for a mod? Adding one is up to its author, and the mod works fine without it.
+
+## What you see in it
+
+A tab appears for each installed mod that supports it. These work from day one:
+
+- **Vehicle Trunk**, for [Extended Trunk Outfits](https://gta6-mods.fr/en/extended-trunk-outfits/)
+- **Hair Control**, for [Hair Control](https://gta6-mods.fr/en/hair-control/)
+- **Saved Outfits**, for [More Saved Outfits and Rename](https://gta6-mods.fr/en/more-saved-outfits-and-rename/)
+
+These three mods are by **Vause**, who agreed to have tabs for them here. They are not included. **Something wrong in the menu? Tell me, not Vause:** the menu is mine. They read their settings when the game starts, so restart after a change. With none of them installed, the screen has nothing to show yet.
+
+## For mod developers
+
+Give your mod its own tab. Pick the way that fits it:
+
+**Your mod reads a .txt, .ini or .cfg** (no code)
+1. Write one JSON file with your tab's name, your settings file and its rows.
+2. Ship it with your mod as `plugins/mod_settings/your_mod.json`.
+3. Start the game. The tab is there, and changes are written to your own file.
+
+**A Luau script**
+1. Put `mod_settings.luau` in your package's `scripts/lib` folder.
+2. Call `ModSettings.register` with your rows.
+3. Read a value with `settings.get("key")`, or use `on_change` to hear of changes.
+
+**A C++ plugin for VISE**
+1. Add the two headers from `sdk/cpp` to your project.
+2. Add your rows and call `start` when your plugin loads.
+3. Read a value with `settings.get("key")`.
+
+Rows can be a **switch**, a **list** or a **number**. If a declaration has a mistake, `vise.log` says what is wrong. The Luau and C++ libraries also work for players without Mod Settings: your mod then uses its defaults.
+
+Full guide, examples and SDK: https://github.com/clock-worked/mod-settings
+
+## Requirements
+
+- **GTA VI build 1.0.2.1** on PC
+- **[VISE](https://github.com/letilav0/VISE/releases/latest)**. Tested in game with VISE 0.9.10 on LMB 0.8.1
+
+> **Pick one: Mod Settings or Extras Menu.** They change the same screen and cannot run together. The same probably goes for Native Settings.
+> **Do not put this mod in the `mods` folder.** It runs through VISE.
+
+## Good to know
+
+- Saved Outfits: the number can only go up here, because lowering it deletes outfits.
+- Before it first changes a mod's settings file, it keeps a copy ending in `.before-mod-settings`.
+- Texts are in English.
+
+## Credits
+
+Screen handling adapted from **Extras Menu** by Vausito (MIT), with knowledge from **ViceHook** (MIT).

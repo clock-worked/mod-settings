@@ -1,0 +1,5 @@
+1.0.0
+First public release.
+- A Mod Settings row in the pause menu, with one tab per mod
+- Tabs for Vehicle Trunk, Hair Control and Saved Outfits
+- For developers: settings files, a Luau library and a C++ header

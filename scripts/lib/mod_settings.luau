@@ -1,4 +1,6 @@
 --!strict
+-- Mod Settings 1.0.0. MIT License, Copyright (c) 2026 Chadwick2332. Copy it into your mod.
+--
 -- Settings a mod declares appear in the game's Settings screen, under "Mod Settings"
 -- in the pause menu. Guide: README.md. Put a copy of this file in your own mod: it
 -- also works, with the values it knows, for players who do not have Mod Settings.

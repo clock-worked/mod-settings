@@ -7,13 +7,31 @@ For game build 1.0.2.1 with VISE 0.9.7 or newer.
 
 ## Install
 
-Copy `plugins\mod-settings.asi` and the folder `plugins\mod_settings\` into the game's `plugins\` folder (the one
-beside `vise_core.dll`). Take `extras_menu.asi` out: both change the same screen, and VISE lets only one do so.
-The settings of its three mods (Saved Outfits, Vehicle Trunk, Hair Control) are in Mod Settings too.
+Extract the zip into the folder with your launcher's `.exe` (the one with `vise_core.dll`). You should then have
+`plugins\mod-settings.asi`, the folder `plugins\mod_settings\` and `scripts\lib\mod_settings.luau`.
 
-## Add your mod
+Take `extras_menu.asi` out of `plugins\`: both change the same screen, and VISE lets only one do so.
+The settings of its three mods, all by Vausito, are in Mod Settings too:
 
-Pick the way that fits your mod. All three give you the same tab.
+- Vehicle Trunk: [Extended Trunk Outfits](https://gta6-mods.fr/en/extended-trunk-outfits/)
+- Hair Control: [Hair Control](https://gta6-mods.fr/en/hair-control/)
+- Saved Outfits: [More Saved Outfits and Rename](https://gta6-mods.fr/en/more-saved-outfits-and-rename/)
+
+They are not included. Report bugs in the menu here, not to Vausito.
+
+## Use it
+
+1. Pause the game and pick **Mod Settings**.
+2. Choose a mod's tab, the same way as in the game's own Settings.
+3. Change what you like. The text under the list explains the highlighted row.
+4. Go back. It is already saved. If the text says "Restart the game to apply", the mod uses it from the next start.
+
+A mod has a tab only if its author added one, or a settings file for it is in `plugins\mod_settings\`.
+
+## For developers: add your mod
+
+Pick the way that fits your mod. All three give you the same tab. The files are in this repository and in
+`Mod-Settings-SDK-<version>.zip`.
 
 | Your mod | What to do |
 | --- | --- |
@@ -122,4 +140,6 @@ libraries must judge alike.
 | `src\screen.hpp`, `src\pause_row.hpp` | The game's menu. All that a game update can break is here and in `src\sites.hpp` |
 | `src\mod_settings.cpp` | Joins them and talks to mods |
 
-Screen handling is adapted from Extras Menu by Vausito (MIT): see `THIRD-PARTY.txt`.
+## License
+
+MIT. Copy the libraries into your mod, whatever its license. Screen handling is adapted from Extras Menu by Vausito (MIT): see `THIRD-PARTY.txt`.
