@@ -19,7 +19,8 @@ You do not draw anything. This is the first row of that page, in `plugins/mod_se
 
 ```json
 { "kind": "switch", "key": "rename", "label": "Rename with any name", "default": true,
-  "help": "On: type any name for a saved outfit. Off: pick one from the game's own list. Restart the game to apply." }
+  "help": "On: type any name for a saved outfit. Off: pick one from the game's own list.",
+  "restart": true }
 ```
 
 What you decide:
@@ -32,6 +33,8 @@ What you decide:
 | How far the slider goes | `low` and `high` |
 | The text on the right | `help` |
 | What "Reset to defaults" goes back to | `default` |
+| "Applies after a restart", and "Restart needed" once it is changed | `restart` |
+| A question before a number is lowered | `lower_warning`, for a number that is risky to lower |
 
 Colours, sizes and layout are the same for every mod, on purpose: players learn one page. There are no headings between
 rows. The [README](../README.md#for-developers-add-your-mod) has the steps for each language, [FORMAT.md](FORMAT.md) every field.

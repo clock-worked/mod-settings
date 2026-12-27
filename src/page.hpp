@@ -46,13 +46,16 @@ struct Layout {
     {
         return {left + width * .5f, top + line * row, width * .5f - 100 * s, row};
     }
+    Rect box() const { return {std::round(w / 2 - 450 * s), std::round(h / 2 - 215 * s), 900 * s, 430 * s}; } // a question
+    Rect button(int b) const { return {box().x + (40 + b * 280) * s, box().y + 340 * s, 260 * s, 54 * s}; }
 };
 
 class Page {
 public:
     using Told = void (*)(int slot); // the player changed it, and it is saved
+    using Quit = void (*)();         // close the game
 
-    Page(settings::Store& store, Told told) : store_(store), told_(told) {}
+    Page(settings::Store& store, Told told, Quit quit) : store_(store), told_(told), quit_(quit) {}
 
     bool open() const { return mod_ >= 0; }
     int mod() const { return mod_; }
@@ -61,16 +64,18 @@ public:
     {
         mod_ = mod;
         chosen_ = first_ = 0;
-        waiting_ = dragged_ = -1;
+        waiting_ = dragged_ = asked_ = reset_ = -1;
         way_ = 0, sure_ = 0;
-        started_ = closing_ = failed_ = false;
+        started_ = closing_ = failed_ = quitting_ = false;
         id_ = store_.mod(mod).id;
         store_.refresh(); // the player may have edited a file
     }
 
-    void leave() // saves what is not saved yet
+    void leave() // saves what is not saved yet, but nothing that needs a yes
     {
-        keep();
+        if (!risky())
+            keep();
+        waiting_ = asked_ = reset_ = -1;
         mod_ = -1;
     }
 
@@ -80,6 +85,8 @@ public:
         if (!open() || store_.mod(mod_).id != id_)
             return false;
         list();
+        if (asked_ >= 0 && store_.at(asked_).mod != mod_)
+            asked_ = reset_ = -1;
         const Layout l(d.viewport_width, d.viewport_height);
         const u32 held = in.keys | in.pad;
         if (!started_) {
@@ -96,9 +103,11 @@ public:
             pad_ = false;
         if (closing_ && !(held & (BACK | CLICK)))
             return false;
-        if (!closing_)
+        if (asked_ >= 0)
+            answer(in, held, pressed, moved, l, now);
+        else if (!closing_ && !quitting_)
             act(in, held, pressed, moved, l, now);
-        if (waiting_ >= 0 && now - changed_ >= kSettleMs)
+        if (waiting_ >= 0 && now - changed_ >= (risky() ? kAskMs : kSettleMs) && !(risky() && dragged_ >= 0))
             keep();
         paint(d, l, pad_ ? in.kind : Pad::None, std::min(1.f, static_cast<float>(now - opened_ + 20) / 140));
         return true;
@@ -106,10 +115,11 @@ public:
 
     int chosen() const { return chosen_; } // for tests: the row, the number of rows, a row's value
     int count() const { return count_; }
-    int value(int k) const { return waiting_ == rows_[k] ? next_ : store_.at(rows_[k]).s.value; }
+    int value(int k) const { return waiting_ == rows_[k] || asked_ == rows_[k] ? next_ : store_.at(rows_[k]).s.value; }
+    bool asking() const { return asked_ >= 0; }
 
 private:
-    static constexpr u64 kSettleMs = 400, kRepeatMs = 320, kStepMs = 70, kFastMs = 1500, kSureMs = 4000;
+    static constexpr u64 kSettleMs = 400, kAskMs = 1200, kRepeatMs = 320, kStepMs = 70, kFastMs = 1500, kSureMs = 4000;
 
     const settings::Setting& at(int k) const { return store_.at(rows_[k]).s; }
     bool on_reset() const { return count_ && chosen_ == count_; } // the last line
@@ -123,6 +133,8 @@ private:
         chosen_ = std::clamp(chosen_, 0, count_);
     }
 
+    bool risky() const { return waiting_ >= 0 && next_ < store_.at(waiting_).s.lowest(); } // needs a yes first
+
     // A value being changed is saved once it rests, not at every step of a slider.
     void propose(int k, int v, u64 now)
     {
@@ -130,9 +142,7 @@ private:
         if (waiting_ != rows_[k])
             keep();
         v = s.clamp(v);
-        if (s.raise_only)
-            v = std::max(v, s.value);
-        if (v == value(k))
+        if (asked_ >= 0 || v == value(k))
             return;
         waiting_ = rows_[k], next_ = v, changed_ = now, failed_ = false;
         if (s.kind == settings::Kind::Switch)
@@ -143,10 +153,55 @@ private:
         const int i = std::exchange(waiting_, -1);
         if (i < 0 || store_.at(i).mod != mod_ || store_.at(i).s.value == next_)
             return;
-        if (store_.change(i, next_))
+        if (next_ < store_.at(i).s.lowest()) {
+            asked_ = i, pick_ = CANCEL;
+            for (int k = 0; k < count_; ++k)
+                if (rows_[k] == i)
+                    chosen_ = k;
+            return;
+        }
+        save(i, false);
+    }
+    void save(int i, bool sure)
+    {
+        if (store_.change(i, next_, sure))
             told_(i);
         else
             failed_ = true;
+    }
+
+    // The question before a number with a warning is lowered. Quitting is a choice only when
+    // the mod needs a restart.
+    enum Pick { QUIT, LATER, CANCEL };
+    int first_pick() const { return store_.at(asked_).s.restart ? QUIT : LATER; }
+    void answer(const Input& in, u32 held, u32 pressed, bool moved, const Layout& l, u64 now)
+    {
+        way_ = held & (UP | DOWN | LEFT | RIGHT);
+        if (pressed & (LEFT | UP))
+            pick_ = std::max(pick_ - 1, first_pick());
+        if (pressed & (RIGHT | DOWN))
+            pick_ = std::min<int>(pick_ + 1, CANCEL);
+        int under = -1;
+        for (int b = first_pick(); b <= CANCEL; ++b)
+            if (l.button(b).has(in))
+                under = b;
+        const bool click = (pressed & CLICK) && under >= 0;
+        if ((moved || click) && under >= 0)
+            pick_ = under;
+        if (pressed & BACK)
+            pick_ = CANCEL;
+        else if (!(pressed & ACCEPT) && !click)
+            return;
+        const int i = std::exchange(asked_, -1);
+        if (pick_ != CANCEL) {
+            failed_ = false;
+            save(i, true);
+            quitting_ = !failed_ && (quitting_ || pick_ == QUIT);
+        }
+        if (reset_ >= 0)
+            put_back(now);
+        if (quitting_ && asked_ < 0)
+            quit_();
     }
 
     void step(int k, int by, bool fast, u64 now)
@@ -169,11 +224,18 @@ private:
             sure_ = now;
             return;
         }
-        sure_ = 0;
-        for (int k = 0; k < count_; ++k) {
-            propose(k, at(k).normal, now);
+        sure_ = reset_ = 0;
+        put_back(now);
+    }
+    void put_back(u64 now) // from row reset_ on; stops at a question, and goes on after it
+    {
+        while (reset_ < count_ && asked_ < 0) {
+            propose(reset_, at(reset_).normal, now);
             keep();
+            ++reset_;
         }
+        if (asked_ < 0)
+            reset_ = -1;
     }
 
     void act(const Input& in, u32 held, u32 pressed, bool moved, const Layout& l, u64 now)
@@ -182,7 +244,7 @@ private:
             sure_ = 0;
         if (pressed & BACK) {
             keep();
-            closing_ = true;
+            closing_ = asked_ < 0;
             return;
         }
         // One direction at a time, again and again while it is held.
@@ -213,6 +275,8 @@ private:
             keep(), sure_ = 0;
         first_ = std::clamp(first_, std::max(0, chosen_ - l.rows() + 1), chosen_);
         first_ = std::min(first_, std::max(0, lines - l.rows()));
+        if (asked_ >= 0)
+            return;
 
         const bool clicked = click && under == chosen_;
         if (on_reset()) {
@@ -230,6 +294,8 @@ private:
             if (dragged_ == chosen_)
                 propose(chosen_, s.low + static_cast<int>(std::lround(std::clamp((in.x - track.x) / track.w, 0.f, 1.f) *
                                                                       (double(s.high) - s.low))), now);
+            if (pressed & ACCEPT)
+                keep();
         } else if ((pressed & ACCEPT) || clicked) {
             if (s.kind == settings::Kind::Switch)
                 propose(chosen_, !value(chosen_), now);
@@ -304,6 +370,11 @@ private:
         right -= measure(d, what, std::round(18 * s), VISE_TEXT_WEIGHT_SEMIBOLD) + 28 * s;
     }
 
+    static std::string said(const settings::Setting& s, int v)
+    {
+        return s.kind == settings::Kind::Switch ? v ? "On" : "Off" : s.kind == settings::Kind::List ? s.option(v) : std::to_string(v);
+    }
+
     void line(const vise_draw_api_v1& d, const Layout& l, int k, float a)
     {
         const Rect r = l.at(k - first_);
@@ -319,8 +390,12 @@ private:
             d.draw_rect(d.ctx, r.x, r.y + r.h - 1, r.w, 1, 1, 1, 1, .14f * a, 0);
         const int weight = chosen ? VISE_TEXT_WEIGHT_SEMIBOLD : VISE_TEXT_WEIGHT_REGULAR;
         const Rect track = l.track(k - first_);
+        const bool waits = !last && at(k).waits();
         const auto label = [&](std::string_view words, float room) {
-            text(d, r.x + 16 * s, middle - 14 * s, fit(d, words, 20 * s, weight, room), 20 * s, weight, ink, a);
+            text(d, r.x + 16 * s, middle - (waits ? 23 : 14) * s, fit(d, words, 20 * s, weight, room), 20 * s, weight, ink, a);
+            if (waits)
+                text(d, r.x + 16 * s, middle + 3 * s, "Restart needed", 15 * s, VISE_TEXT_WEIGHT_SEMIBOLD,
+                     chosen ? Color{.70f, .13f, .40f} : Color{.98f, .66f, .81f}, a);
         };
         if (last)
             return label(sure_ ? "Press again to reset this mod" : "Reset to defaults", r.w - 32 * s);
@@ -385,39 +460,91 @@ private:
             d.draw_rect_gradient(d.ctx, l.about, l.top + 46 * s, std::min(320 * s, l.about_w), 2 * s, PINK.r, PINK.g, PINK.b,
                                  .9f * a, PINK.r, PINK.g, PINK.b, 0, VISE_GRADIENT_HORIZONTAL);
             float y = paragraph(d, l.about, l.top + 62 * s, l.about_w, help, std::round(19 * s), SOFT, a);
-            if (!last && at(chosen_).raise_only)
-                paragraph(d, l.about, y + 10 * s, l.about_w, "This can only go up here.", std::round(17 * s), {1, .8f, .88f}, a);
+            if (!last && at(chosen_).restart)
+                paragraph(d, l.about, y + (help.empty() ? 0 : 10 * s), l.about_w,
+                          at(chosen_).waits() ? "Restart needed. Until then the mod uses: " + said(at(chosen_), at(chosen_).start)
+                                              : "Applies after a restart.",
+                          std::round(17 * s), {1, .8f, .88f}, a);
             text(d, l.left, l.h - 88 * s, std::to_string(chosen_ + 1) + "  /  " + std::to_string(lines), 17 * s,
                  VISE_TEXT_WEIGHT_SEMIBOLD, SOFT, .85f * a);
         }
         const float foot = l.h - 38 * s;
-        if (failed_)
+        if (asked_ >= 0)
+            return question(d, l, keys_of(pad), a);
+        if (quitting_)
+            text(d, l.left, foot - 10 * s, "Saved. Closing the game...", 16 * s, VISE_TEXT_WEIGHT_SEMIBOLD, LIGHT, a);
+        else if (failed_)
             text(d, l.left, foot - 10 * s, "The last change could not be saved. vise.log says why.", 16 * s,
                  VISE_TEXT_WEIGHT_SEMIBOLD, {1, .6f, .6f}, a);
         else
             text(d, l.left, foot - 10 * s, "Changes are saved automatically.", 16 * s, VISE_TEXT_WEIGHT_REGULAR, SOFT, .8f * a);
 
-        const bool sony = pad == Pad::PlayStation, nintendo = pad == Pad::Nintendo, keys = pad == Pad::None;
+        const bool keys = pad == Pad::None;
+        const auto [accept, back] = keys_of(pad);
         float right = l.right;
-        key(d, right, foot, s, "BACK", keys ? "ESC" : sony ? "O" : nintendo ? "A" : "B", a);
+        key(d, right, foot, s, "BACK", back, a);
         if (count_ && !on_reset() && at(chosen_).kind != settings::Kind::Switch)
             key(d, right, foot, s, "CHANGE", keys ? "A / D" : "LEFT / RIGHT", a);
         else if (count_)
-            key(d, right, foot, s, on_reset() ? "RESET" : "TOGGLE", keys ? "ENTER" : sony ? "X" : nintendo ? "B" : "A", a);
+            key(d, right, foot, s, on_reset() ? "RESET" : "TOGGLE", accept, a);
+    }
+
+    struct Keys {
+        const char *accept, *back;
+    };
+    static Keys keys_of(Pad pad)
+    {
+        return pad == Pad::None ? Keys{"ENTER", "ESC"} : pad == Pad::PlayStation ? Keys{"X", "O"}
+             : pad == Pad::Nintendo ? Keys{"B", "A"} : Keys{"A", "B"};
+    }
+
+    void question(const vise_draw_api_v1& d, const Layout& l, Keys keys, float a)
+    {
+        const float s = l.s;
+        const Rect box = l.box();
+        const settings::Setting& set = store_.at(asked_).s;
+        const std::string number = std::to_string(next_);
+        std::string words = (set.restart ? "This applies after a restart. " : "") + set.warning;
+        for (size_t at; (at = words.find("{value}")) != words.npos;)
+            words.replace(at, 7, number);
+        d.draw_rect(d.ctx, 0, 0, l.w, l.h, .05f, .02f, .07f, .72f * a, 0);
+        d.draw_rect(d.ctx, box.x, box.y, box.w, box.h, .20f, .11f, .24f, a, 10 * s);
+        const float x = box.x + 40 * s, room = box.w - 80 * s;
+        text(d, x, box.y + 34 * s, fit(d, set.label, 18 * s, VISE_TEXT_WEIGHT_SEMIBOLD, room), 18 * s, VISE_TEXT_WEIGHT_SEMIBOLD,
+             {.96f, .72f, .84f}, a);
+        text(d, x, box.y + 58 * s, "Lower it to " + number + "?", 32 * s, VISE_TEXT_WEIGHT_BOLD, LIGHT, a);
+        paragraph(d, x, box.y + 116 * s, room, words, std::round(20 * s), LIGHT, a);
+        if (set.restart)
+            paragraph(d, x, box.y + 284 * s, room, "Save and quit closes the game. Progress since your last save is lost.",
+                      std::round(17 * s), {1, .8f, .88f}, a);
+        const char* const NAMES[] = {"Save and quit", set.restart ? "Save, quit later" : "Lower it", "Cancel"};
+        for (int b = first_pick(); b <= CANCEL; ++b) {
+            const Rect r = l.button(b);
+            const bool on = b == pick_;
+            d.draw_rect(d.ctx, r.x, r.y, r.w, r.h, on ? .99f : .31f, on ? .98f : .22f, on ? 1 : .36f, a, 6 * s);
+            text(d, r.x + r.w / 2, r.y + 13 * s, NAMES[b], 20 * s, VISE_TEXT_WEIGHT_SEMIBOLD, on ? DARK : SOFT, a,
+                 VISE_TEXT_ALIGN_CENTER);
+        }
+        float right = l.right;
+        key(d, right, l.h - 38 * s, s, "CANCEL", keys.back, a);
+        key(d, right, l.h - 38 * s, s, "SELECT", keys.accept, a);
     }
 
     settings::Store& store_;
     Told told_;
+    Quit quit_;
     std::string id_;
     int mod_ = -1;
     std::array<int, settings::kMaxModSettings> rows_{}; // the slots shown, top to bottom
     int count_ = 0, chosen_ = 0, first_ = 0;
     int waiting_ = -1, next_ = 0; // the slot whose new value is not saved yet
+    int asked_ = -1, pick_ = CANCEL; // the slot whose new value needs a yes, and the button chosen
+    int reset_ = -1;              // the row a reset goes on with after a question
     int dragged_ = -1;
     u32 was_ = 0, way_ = 0;
     u64 opened_ = 0, changed_ = 0, since_ = 0, again_ = 0, sure_ = 0;
     float x_ = 0, y_ = 0, back_until_ = 0;
-    bool started_ = false, closing_ = false, failed_ = false, pad_ = false;
+    bool started_ = false, closing_ = false, failed_ = false, pad_ = false, quitting_ = false;
 };
 
 } // namespace page

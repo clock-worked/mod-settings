@@ -9,18 +9,30 @@
 //           .number("range", "Range", 5, 1, 10)
 //           .on_change([](std::string_view key, int value) { ... })
 //           .start(host);
-//   ...anywhere, from any thread:
+//   ...from then on, from any thread:
 //   if (settings.get("on")) ...
 //
 // A value is one whole number: 0 or 1 for a toggle, the option's place (from 1) for a list.
-// Without the Mod Settings plugin every value stays at its default.
+// Without the Mod Settings plugin every value stays as it was last, or at its default.
 #pragma once
 
 #include <vise.hpp>
 
 #include "mod_settings_json.hpp"
 
+#ifndef WIN32_LEAN_AND_MEAN
+#define WIN32_LEAN_AND_MEAN
+#endif
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+#include <windows.h>
+
+#include <algorithm>
+#include <filesystem>
+#include <fstream>
 #include <functional>
+#include <iterator>
 #include <mutex>
 #include <string>
 #include <string_view>
@@ -39,10 +51,14 @@ public:
         return add(std::move(key), Json::object().put("kind", "switch").put("default", normal), std::move(label),
                    std::move(help), normal);
     }
-    Mod& number(std::string key, std::string label, int normal, int low, int high, std::string help = "")
+    // lower_warning: asked before the player lowers it, see docs/FORMAT.md.
+    Mod& number(std::string key, std::string label, int normal, int low, int high, std::string help = "",
+                std::string lower_warning = "")
     {
-        return add(std::move(key), Json::object().put("kind", "number").put("default", normal).put("low", low).put("high", high),
-                   std::move(label), std::move(help), normal);
+        Json row = Json::object().put("kind", "number").put("default", normal).put("low", low).put("high", high);
+        if (!lower_warning.empty())
+            row.put("lower_warning", std::move(lower_warning));
+        return add(std::move(key), std::move(row), std::move(label), std::move(help), normal);
     }
     Mod& list(std::string key, std::string label, std::vector<std::string> options, int normal, std::string help = "")
     {
@@ -52,6 +68,13 @@ public:
         return add(std::move(key), Json::object().put("kind", "list").put("default", normal).put("options", std::move(all)),
                    std::move(label), std::move(help), normal);
     }
+    // Put it after a setting that your mod reads only when the game starts.
+    Mod& needs_restart()
+    {
+        if (!rows_.empty())
+            rows_.back().json.put("restart", true);
+        return *this;
+    }
     // Called on VISE's script thread, once the game is no longer paused.
     Mod& on_change(std::function<void(std::string_view key, int value)> fn)
     {
@@ -59,9 +82,11 @@ public:
         return *this;
     }
 
+    // From here on `get` gives what the player chose.
     vise_status_t start(const vise::Host& host)
     {
         host_ = host;
+        read_saved(game_folder());
         auto status = host_.subscribe_event("mod-settings:values", on_values, this, &handles_[0]);
         if (status == VISE_OK)
             status = host_.subscribe_event("mod-settings:changed", on_changed, this, &handles_[1]);
@@ -95,6 +120,29 @@ public:
             host_.emit_event("mod-settings:set", j.dump());
     }
 
+    // What the player chose earlier. start() does this: the plugin's answer comes only when
+    // the game runs, too late for a setting that is read at the start.
+    void read_saved(const std::filesystem::path& game) noexcept try
+    {
+        std::ifstream in(game / "plugins" / "mod_settings" / "saved" / (id_ + ".json"), std::ios::binary);
+        const std::string text(std::istreambuf_iterator<char>(in), {});
+        Json saved;
+        if (!in || !Json::parse(text, saved))
+            return;
+        std::lock_guard lock(mutex_);
+        for (Row& row : rows_) {
+            const Json& value = saved[row.key];
+            if (row.toggle && value.is(Json::Type::Bool))
+                row.value = value.flag;
+            else if (!row.toggle && value.whole()) {
+                const int options = static_cast<int>(row.json["options"].items.size());
+                row.value = options ? std::clamp(value.integer(), 1, options)
+                                    : std::clamp(value.integer(), row.json["low"].integer(), row.json["high"].integer());
+            }
+        }
+    } catch (...) {
+    }
+
     std::string declaration() const
     {
         Json rows = Json::array();
@@ -104,6 +152,13 @@ public:
     }
 
 private:
+    static std::filesystem::path game_folder()
+    {
+        wchar_t path[1024]{};
+        const DWORD n = GetModuleFileNameW(GetModuleHandleW(L"vise_core.dll"), path, 1024);
+        return n && n < 1024 ? std::filesystem::path(path).parent_path() : std::filesystem::path();
+    }
+
     struct Row {
         std::string key;
         Json json;

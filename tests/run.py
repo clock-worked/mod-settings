@@ -20,6 +20,7 @@ local vise = {
         emit = function(name, data) table.insert(game.sent, { name = name, data = data }) end,
         on = function(name, fn) game.handlers[name] = fn end,
     },
+    timer = { after = function(ms, fn) game.after = fn end },
     on_unload = function(fn) game.unload = fn end,
 }
 function game.fire(name, data) game.handlers[name](data) end
@@ -42,10 +43,12 @@ if LUAU is None:
     sys.exit("luau.exe not found")
 library = (ROOT / "scripts/lib/mod_settings.luau").read_text(encoding="utf-8").replace("--!strict", "")
 cases = json.loads((ROOT / "tests/cases.json").read_text(encoding="utf-8"))
+example = (ROOT / "examples/luau_mod.luau").read_text(encoding="utf-8").replace("--!strict", "")
 test = (ROOT / "tests/library_test.luau").read_text(encoding="utf-8")
 with tempfile.TemporaryDirectory() as folder:
     bundle = Path(folder) / "bundle.luau"
-    bundle.write_text(f"{STAND_IN}\nlocal CASES = {luau(cases)}\nlocal ModSettings = (function()\n{library}\nend)()\n{test}",
+    bundle.write_text(f"{STAND_IN}\nlocal CASES = {luau(cases)}\nlocal ModSettings = (function()\n{library}\nend)()\n"
+                      f"local function EXAMPLE()\nlocal function require(_: string): any return ModSettings end\n{example}\nend\n{test}",
                       encoding="utf-8")
     done = subprocess.run([str(LUAU), str(bundle)], capture_output=True, text=True, timeout=60)
 print((done.stdout + done.stderr).strip())

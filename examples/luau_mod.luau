@@ -1,18 +1,25 @@
 --!strict
 -- Every kind of setting, from a Luau script. Copy it to scripts\ to try it.
-local ModSettings = require("mod_settings")
+local ModSettings = require("mod_settings") -- in a package: "@/mod_settings"
 
-ModSettings.register({
-    id = "settings_test",
-    name = "Test",
+local settings = ModSettings.register({
+    id = "luau_example",
+    name = "Luau Example",
     rows = {
-        { kind = "switch", key = "switch", label = "A switch", help = "Only here for the test.", default = true },
-        { kind = "list", key = "list", label = "A list", options = { "Fraction", "Percentage", "Remaining", "None" }, default = 1 },
-        { kind = "number", key = "number", label = "A number", low = 1, high = 10, default = 5 },
+        { kind = "switch", key = "enabled", label = "Enabled", help = "Used at once.", default = true },
+        { kind = "list", key = "show", label = "Show as", options = { "Fraction", "Percentage", "None" }, default = 1 },
+        -- The script reads this one only when it starts, so the page asks for a restart.
+        { kind = "switch", key = "sounds", label = "Load the sounds", default = true, restart = true },
+        -- Lowering this one loses something, so the page asks first.
+        { kind = "number", key = "places", label = "Saved places", low = 1, high = 20, default = 10, restart = true,
+          lower_warning = "Places above {value} are then deleted." },
     },
     on_change = function(key: string, value: any)
-        vise.log("mod_settings_test: " .. key .. " is now " .. tostring(value))
+        vise.log("luau_example: " .. key .. " is now " .. tostring(value))
     end,
 })
 
-vise.log("mod_settings_test: loaded")
+-- While a script loads, `get` can still give an older value. In here it is what the player chose.
+settings.ready(function()
+    vise.log("luau_example: starts with " .. tostring(settings.get("places")) .. " places")
+end)

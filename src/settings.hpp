@@ -35,12 +35,19 @@ struct Setting {
     std::string key, label, help;
     int value = 0, normal = 0, low = 0, high = 1;
     std::vector<Option> options;
-    bool raise_only = false;    // the player can only make it larger
+    std::string warning;        // for a player who lowers it
+    bool restart = false;       // the mod reads it only when the game starts
+    int start = 0;              // the value it had then
     std::string section, name;  // its line in the mod's own file
     std::string own;            // what that file says when no option does
     bool shown = true;          // false: the file has no such line
 
     int clamp(int v) const { return std::clamp(v, low, high); }
+    int lowest() const // without a yes to the warning
+    {
+        return warning.empty() ? low : restart ? std::min(start, value) : value;
+    }
+    bool waits() const { return restart && value != start; } // for the restart
     const std::string& option(int place) const // from 1
     {
         static const std::string in_file = kInFile;
@@ -121,7 +128,11 @@ inline std::string read(const Json& row, Setting& s)
     if (!normal.whole() || s.clamp(normal.integer()) != normal.integer())
         return "default must be a whole number from low to high";
     s.normal = normal.integer();
-    s.raise_only = row["raise_only"].flag;
+    if (const Json& warning = row["lower_warning"]; !warning.is(Type::Null)) {
+        if (!words(warning))
+            return "lower_warning must be text of at most 255 letters";
+        s.warning = warning.text;
+    }
     return "";
 }
 inline std::optional<int> from_json(const Setting& s, const Json& j)
@@ -257,6 +268,9 @@ inline std::string read(const Json& j, Mod& mod)
                 return at + ": help must be text of at most 255 letters";
             s.help = help.text;
         }
+        if (const Json& restart = row["restart"]; !restart.is(Type::Null) && !restart.is(Type::Bool))
+            return at + ": restart must be true or false";
+        s.restart = row["restart"].flag;
         s.section = row["section"].text;
         s.name = row["name"].text.empty() ? s.key : row["name"].text;
         const auto kind = std::find_if(std::begin(RULES), std::end(RULES),

@@ -9,7 +9,8 @@
       "kind": "list",
       "key": "key",
       "label": "On foot: key",
-      "help": "Ties or unties the hair anywhere on foot. The game still gets this button too. Restart the game to apply.",
+      "help": "Ties or unties the hair anywhere on foot. The game still gets this button too.",
+      "restart": true,
       "options": [
         { "label": "None", "value": "none" },
         { "label": "A", "value": "A" },
@@ -83,7 +84,8 @@
       "kind": "list",
       "key": "pad",
       "label": "On foot: pad button",
-      "help": "Ties or unties the hair anywhere on foot. The game still gets this button too. Restart the game to apply.",
+      "help": "Ties or unties the hair anywhere on foot. The game still gets this button too.",
+      "restart": true,
       "options": [
         { "label": "None", "value": "none" },
         { "label": "A / Cross", "value": "A" },
@@ -109,7 +111,8 @@
       "kind": "list",
       "key": "wheel_key",
       "label": "Outfits wheel: key",
-      "help": "Ties or unties the hair in the wheel, on the Outfits prompt. It starts on the game's own button. Restart the game to apply.",
+      "help": "Ties or unties the hair in the wheel, on the Outfits prompt. It starts on the game's own button.",
+      "restart": true,
       "options": [
         { "label": "Ctrl", "value": "none" },
         { "label": "A", "value": "A" },
@@ -183,7 +186,8 @@
       "kind": "list",
       "key": "wheel_pad",
       "label": "Outfits wheel: pad button",
-      "help": "Ties or unties the hair in the wheel, on the Outfits prompt. It starts on the game's own button. Restart the game to apply.",
+      "help": "Ties or unties the hair in the wheel, on the Outfits prompt. It starts on the game's own button.",
+      "restart": true,
       "options": [
         { "label": "B / Circle", "value": "none" },
         { "label": "A / Cross", "value": "A" },

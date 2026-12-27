@@ -173,11 +173,41 @@ static void sections()
 static void cpp_library() // what it says, the store understands
 {
     mod_settings::Mod mod("cpp", "C++ \"mod\"");
-    mod.toggle("on", "On", true, "Help").list("show", "Show", {"A", "B"}, 2).number("n", "N", 5, 1, 10);
+    mod.toggle("on", "On", true, "Help").list("show", "Show", {"A", "B"}, 2).number("n", "N", 5, 1, 10, "", "Gone above {value}.").needs_restart();
     Store store = open();
-    CHECK(store.declare(mod.declaration()).why.empty());
+    CHECK(store.declare(mod.declaration()).why.empty() && store.at(2).s.warning == "Gone above {value}." && store.at(2).s.restart && !store.at(1).s.restart);
     CHECK(store.values("cpp").dump() == R"({"on":true,"show":2,"n":5})");
     CHECK(mod.get("show") == 2 && mod.get("gone") == 0);
+
+    // What was saved is there when the mod starts, before the plugin can answer.
+    CHECK(store.change(slot(store, "cpp", "n"), 9) && store.change(slot(store, "cpp", "on"), 0));
+    CHECK(mod.get("n") == 5 && mod.get("on") == 1);
+    mod.read_saved(g_game);
+    CHECK(mod.get("n") == 9 && mod.get("on") == 0 && mod.get("show") == 2);
+    const fs::path saved = g_game / "plugins/mod_settings/saved/cpp.json";
+    write_file(saved, R"({"on":7,"show":9,"n":-4,"other":1})"); // values that do not fit
+    mod.read_saved(g_game);
+    CHECK(mod.get("on") == 0 && mod.get("show") == 2 && mod.get("n") == 1);
+    write_file(saved, "{broken");
+    mod.read_saved(g_game);
+    mod.read_saved(g_game / "nowhere");
+    CHECK(mod.get("n") == 1);
+    fs::remove(saved);
+}
+
+static void example_file(const fs::path& source) // the one developers start from
+{
+    std::string text;
+    CHECK(read_file(source / "examples/settings_file/my_mod.ini", text) && write_file(g_game / "plugins/my_mod.ini", text));
+    write_file(g_game / "plugins/my_mod.asi", "x");
+    CHECK(read_file(source / "examples/settings_file/my_mod.json", text));
+    Store store = open();
+    CHECK(store.declare(text).why.empty());
+    for (const char* key : {"enabled", "open_with", "places"})
+        CHECK(store.at(slot(store, "my_mod", key)).s.shown);
+    CHECK(store.change(slot(store, "my_mod", "open_with"), 2) && store.change(slot(store, "my_mod", "places"), 12));
+    text = text_of("plugins/my_mod.ini");
+    CHECK(text.find("open_with = HOME") != text.npos && text.find("max_places = 12") != text.npos);
 }
 
 static void icon()
@@ -216,12 +246,12 @@ static void VISE_CALL measured(void*, vise_str_view_t s, float size, int32_t, fl
 {
     *w = static_cast<float>(s.len) * size * .5f, *h = size * 1.3f;
 }
-static int g_changes;
+static int g_changes, g_quits;
 static bool drawn(const char* s) { return g_drawn.find(s) != g_drawn.npos; }
 
 struct Player { // someone at the page
     Store store = open();
-    page::Page page{store, [](int) { ++g_changes; }};
+    page::Page page{store, [](int) { ++g_changes; }, [] { ++g_quits; }};
     vise_draw_api_v1 d{};
     unsigned long long now = 1000;
     page::Input in;
@@ -232,7 +262,7 @@ struct Player { // someone at the page
         d.size = sizeof d, d.viewport_width = w, d.viewport_height = h;
         d.draw_rect = rect, d.draw_rect_gradient = fade, d.draw_text_px = words_at, d.measure_text_px = measured;
         CHECK(store.declare(declaration).why.empty());
-        g_changes = 0;
+        g_changes = g_quits = 0;
         page.show(0);
         frame();
     }
@@ -392,20 +422,142 @@ static void page_long() // more rows than fit, at several sizes of screen
     }
 }
 
-static void page_raise_only()
+static void page_lower() // a number that is risky to lower
 {
     using namespace page;
-    Player p(R"({"version":1,"id":"up","name":"Up","rows":[
-        {"kind":"number","key":"n","label":"N","low":1,"high":10,"default":2,"value":6,"raise_only":true}]})");
-    p.press(LEFT);
-    CHECK(p.page.value(0) == 6 && drawn("only go up"));
-    p.press(RIGHT), p.press(RIGHT), p.press(LEFT); // not saved yet, so it may go back down
-    CHECK(p.page.value(0) == 7);
-    p.rest();
-    p.press(LEFT);
-    CHECK(p.page.value(0) == 7 && g_changes == 1);
-    p.press(DOWN), p.press(ACCEPT), p.press(ACCEPT); // nor does a reset lower it
-    CHECK(p.store.values("up")["n"].integer() == 7);
+    constexpr char RISKY[] = R"({"version":1,"id":"risk","name":"Risk","rows":[
+        {"kind":"number","key":"n","label":"N","low":1,"high":10,"default":2,"value":6,"restart":true,"lower_warning":"Above {value} is lost, not {value}."},
+        {"kind":"number","key":"m","label":"M","low":1,"high":10,"default":3,"value":7,"restart":true,"lower_warning":"Mm."},
+        {"kind":"switch","key":"s","label":"S","default":true,"value":false}]})";
+    const auto fresh = [] { fs::remove_all(g_game / "plugins/mod_settings/saved"); };
+    const auto n = [](Player& p) { return p.store.values("risk")["n"].integer(); };
+    fresh();
+    {
+        Player p(RISKY);
+        p.hold(RIGHT, 3500), p.rest(); // up is free, and so is the way back to the start
+        CHECK(n(p) == 10 && !p.page.asking());
+        p.press(LEFT), p.press(LEFT), p.press(LEFT), p.press(LEFT), p.rest();
+        CHECK(n(p) == 6 && !p.page.asking() && g_changes == 2);
+
+        p.press(LEFT), p.rest(); // lower: time to go on, then the question
+        CHECK(!p.page.asking() && p.page.value(0) == 5 && n(p) == 6);
+        p.press(LEFT), p.rest(), p.rest(), p.rest();
+        CHECK(p.page.asking() && n(p) == 6 && drawn("Lower it to 4?") && drawn("restart. Above 4 is lost, not 4.") && drawn("last save is lost"));
+        p.press(ACCEPT); // Cancel is chosen
+        CHECK(!p.page.asking() && n(p) == 6 && p.page.value(0) == 6 && g_changes == 2);
+
+        p.press(LEFT), p.press(ACCEPT); // Enter asks at once
+        CHECK(p.page.asking());
+        p.press(BACK); // that is a no, and the page stays
+        CHECK(!p.page.asking() && p.open_ && n(p) == 6);
+
+        p.press(LEFT), p.press(DOWN); // so does going to another row
+        CHECK(p.page.asking() && p.page.chosen() == 0);
+        p.press(RIGHT), p.press(LEFT), p.press(ACCEPT); // save, quit later
+        CHECK(n(p) == 5 && g_quits == 0 && g_changes == 3 && p.open_ && drawn("the mod uses: 6"));
+        p.press(RIGHT), p.rest(); // back up without a question
+        CHECK(n(p) == 6 && !drawn("Restart needed") && drawn("Applies after a restart."));
+
+        p.press(LEFT);
+        p.in.keys = BACK, p.frame(); // going back asks too, and does not go while Back is held
+        CHECK(p.page.asking() && n(p) == 6);
+        p.frame(3000);
+        CHECK(p.page.asking());
+        p.in.keys = 0, p.frame();
+        CHECK(p.open_ && p.page.asking());
+        p.press(LEFT), p.press(LEFT), p.press(LEFT), p.press(ACCEPT); // save and quit
+        CHECK(n(p) == 5 && g_quits == 1 && drawn("Closing the game"));
+        p.press(RIGHT), p.rest(), p.press(ACCEPT);
+        CHECK(n(p) == 5 && g_quits == 1);
+    }
+    {
+        Player p(RISKY); // the next start: 5 is what the mod has now
+        CHECK(p.page.value(0) == 5 && !drawn("Restart needed"));
+        p.press(LEFT);
+        p.page.leave(); // the menu went away: nobody said yes
+        CHECK(n(p) == 5 && g_changes == 0);
+        p.page.show(0), p.frame(), p.press(LEFT), p.press(ACCEPT);
+        p.page.leave();
+        CHECK(n(p) == 5 && !p.page.asking());
+    }
+    fresh();
+    {
+        Player p(RISKY); // a reset asks for each, and does the rest
+        p.press(UP), p.press(ACCEPT), p.press(ACCEPT);
+        CHECK(p.page.asking() && drawn("Lower it to 2?") && g_changes == 0);
+        p.press(LEFT), p.press(LEFT), p.press(ACCEPT); // quit, but only after the other question
+        CHECK(p.page.asking() && drawn("Lower it to 3?") && n(p) == 2 && g_quits == 0);
+        p.press(ACCEPT);
+        CHECK(!p.page.asking() && g_quits == 1 && p.store.values("risk").dump() == R"({"n":2,"m":7,"s":true})");
+    }
+    fresh();
+    {
+        Player p(RISKY); // the mouse: no question while the slider is held
+        const Rect t = p.layout().track(0);
+        p.mouse(t.x + 1, t.y + 5, true);
+        p.frame(3000);
+        CHECK(!p.page.asking() && p.page.value(0) == 1);
+        p.mouse(t.x + 1, t.y + 5, false), p.frame(1300);
+        CHECK(p.page.asking());
+        const Rect box = p.layout().box(), later = p.layout().button(1);
+        p.mouse(box.x + 5, box.y + 5, true), p.mouse(box.x + 5, box.y + 5, false); // beside the buttons
+        CHECK(p.page.asking() && n(p) == 6);
+        p.mouse(later.x + 5, later.y + 5, true), p.mouse(later.x + 5, later.y + 5, false);
+        CHECK(!p.page.asking() && n(p) == 1 && g_quits == 0);
+    }
+    fresh();
+    {
+        Player p(RISKY);
+        CHECK(!p.store.change(0, 5) && p.store.change(0, 5, true));
+        CHECK(p.store.set("risk", "n", Json(8)) && !p.store.change(0, 7)); // the mod itself uses 8 now
+        p.press(LEFT), p.press(ACCEPT);
+        p.store.remove("risk"); // while the question is open
+        p.frame();
+        CHECK(!p.open_);
+    }
+    {
+        write_file(g_game / "plugins/risk.txt", "n=6\n"); // the file is gone: say so, and do not quit
+        Player p(R"({"version":1,"id":"risk","name":"Risk","file":"plugins/risk.txt","rows":[
+            {"kind":"number","key":"n","label":"N","low":1,"high":10,"default":2,"restart":true,"lower_warning":"Gone."}]})");
+        fs::remove(g_game / "plugins/risk.txt");
+        p.press(LEFT), p.press(ACCEPT), p.press(LEFT), p.press(LEFT), p.press(ACCEPT);
+        CHECK(!p.page.asking() && g_quits == 0 && g_changes == 0 && drawn("could not be saved") && p.page.value(0) == 6);
+    }
+}
+
+static void page_restart() // rows a mod reads only when the game starts
+{
+    using namespace page;
+    fs::remove_all(g_game / "plugins/mod_settings/saved");
+    constexpr char SLOW[] = R"({"version":1,"id":"slow","name":"Slow","rows":[
+        {"kind":"switch","key":"s","label":"S","default":true,"restart":true},
+        {"kind":"list","key":"l","label":"L","options":["Aa","Bb"],"default":2,"restart":true},
+        {"kind":"switch","key":"now","label":"Now","default":true},
+        {"kind":"number","key":"n","label":"N","low":1,"high":10,"default":9,"lower_warning":"Above {value} goes."}]})";
+    {
+        Player p(SLOW);
+        CHECK(drawn("Applies after a restart.") && !drawn("Restart needed"));
+        p.press(ACCEPT);
+        CHECK(drawn("\tRestart needed\n") && drawn("the mod uses: On"));
+        p.press(ACCEPT); // back to what it was: nothing to restart for
+        CHECK(!drawn("Restart needed"));
+        p.press(DOWN), p.press(RIGHT), p.rest();
+        CHECK(drawn("the mod uses: Bb"));
+        p.press(DOWN), p.press(ACCEPT); // the mark stays on the row; this one needs none
+        CHECK(drawn("\tRestart needed\n") && !drawn("the mod uses") && !drawn("Applies after"));
+
+        p.press(DOWN), p.press(LEFT), p.press(ACCEPT); // no restart: no word of one, and no quitting
+        CHECK(p.page.asking() && drawn("\tAbove 8 goes.") && drawn("\tLower it\n") && !drawn("quit"));
+        const Rect none = p.layout().button(0);
+        p.mouse(none.x + 5, none.y + 5, true), p.mouse(none.x + 5, none.y + 5, false);
+        CHECK(p.page.asking());
+        p.press(LEFT), p.press(LEFT), p.press(LEFT), p.press(ACCEPT);
+        CHECK(!p.page.asking() && p.page.value(3) == 8 && g_quits == 0);
+        p.press(RIGHT), p.rest(), p.press(LEFT), p.press(ACCEPT); // the mod used 9 at once, so it asks again
+        CHECK(p.page.asking());
+    }
+    Player p(SLOW); // the next start
+    CHECK(p.page.value(1) == 1 && !drawn("Restart needed"));
 }
 
 // What the page of a real mod looks like: tests/picture.py makes a picture of it.
@@ -420,6 +572,20 @@ static void page_picture(const fs::path& source)
     p.in.pad = 0;
     p.frame(), p.in.pad = DOWN, p.frame(), p.in.pad = 0, p.frame(500);
     write_file("page.txt", g_drawn);
+
+    write_file(g_game / "plugins/saved_outfits.txt", "saved_outfits=20\nrename=1\n");
+    write_file(g_game / "plugins/saved_outfits.asi", "x");
+    CHECK(read_file(source / "plugins/mod_settings/saved_outfits.json", text));
+    Player q(text.c_str());
+    q.frame(500), q.press(DOWN);
+    q.press(UP), q.press(ACCEPT), q.press(DOWN), q.press(RIGHT), q.rest();
+    CHECK(drawn("Restart needed"));
+    write_file("restart.txt", g_drawn);
+    for (int i = 0; i < 9; ++i)
+        q.press(LEFT);
+    q.press(ACCEPT);
+    CHECK(q.page.asking());
+    write_file("question.txt", g_drawn);
 }
 
 int main(int count, char** given)
@@ -435,12 +601,14 @@ int main(int count, char** given)
     own_file(source);
     sections();
     cpp_library();
+    example_file(source);
     icon();
     page_buttons();
     page_opening();
     page_mouse();
     page_long();
-    page_raise_only();
+    page_lower();
+    page_restart();
     page_picture(source);
     fs::remove_all(g_game);
     std::printf("%d checks, %d failed\n", checks, failed);

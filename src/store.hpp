@@ -168,13 +168,14 @@ public:
     }
 
     // The player's new value for a slot. True when it was taken; it is saved by then.
-    bool change(int i, int v)
+    // sure: the player has seen the warning, if there is one.
+    bool change(int i, int v, bool sure = false)
     {
         Slot& slot = slots_[i];
         if (slot.mod < 0)
             return false;
         v = slot.s.clamp(v);
-        if (v == slot.s.value || (slot.s.raise_only && v < slot.s.value))
+        if (v == slot.s.value || (!sure && v < slot.s.lowest()))
             return false;
         const int old = slot.s.value;
         slot.s.value = v;
@@ -194,9 +195,8 @@ public:
                 const auto v = rules(slots_[i].s).from_json(slots_[i].s, value);
                 if (!v)
                     return false;
-                const bool raise_only = std::exchange(slots_[i].s.raise_only, false); // that is for players
-                const bool taken = change(i, *v);
-                slots_[i].s.raise_only = raise_only;
+                const bool taken = change(i, *v, true);
+                slots_[i].s.start = slots_[i].s.value; // the mod uses this one now
                 return taken;
             }
         return false;
@@ -264,6 +264,9 @@ private:
         mods_[m] = std::move(mod);
         if (!mods_[m].file.empty())
             from_file(m);
+        for (Slot& slot : slots_)
+            if (slot.mod == m)
+                slot.s.start = slot.s.value;
         return "";
     }
 

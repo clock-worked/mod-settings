@@ -5,7 +5,7 @@ plugins that bring a page of their own. Picking it opens a page with that mod's 
 the game stays paused. Any mod can join.
 
 For VISE 0.9.8 or newer; tested in game with 1.0.0. The only thing it changes in the game is the icon beside VISE Plugins, a gear, and
-only on build 1.0.2.1.
+only on build 1.0.2.1 without Extras Menu, which needs the same place in the game.
 
 ![VISE Plugins in the pause menu, and the list it opens](docs/images/menu.png)
 
@@ -28,11 +28,14 @@ They are not included. Report bugs in the menu here, not to Vausito.
 
 1. Pause the game and pick **VISE Plugins**, then a mod.
 2. Change what you like, with a controller, the keyboard or the mouse. The text on the right explains the chosen row.
-3. Go back. It is already saved. If the text says "Restart the game to apply", the mod uses it from the next start.
+3. Go back. It is already saved. A row that says "Restart needed" is used from the next start.
 
 A mod is in the list only if its author added it, or a settings file for it is in `plugins\mod_settings\`.
 
 ## For developers: add your mod
+
+New here? [docs/START.md](docs/START.md) takes you through it in five steps. Your mod does not depend on Mod Settings:
+it also works for players who do not have it.
 
 Pick the way that fits your mod. All three give you the same page. The files are in this repository and in
 `Mod-Settings-SDK-<version>.zip`.
@@ -43,7 +46,8 @@ Pick the way that fits your mod. All three give you the same page. The files are
 | A C++ plugin for VISE | Use `sdk\cpp\mod_settings.hpp` |
 | Anything that reads a `.txt`, `.ini` or `.cfg` | Ship a settings file. No code |
 
-There are three kinds of row: a **switch**, a **list** and a **number**.
+There are three kinds of row: a **switch**, a **list** and a **number**. If your mod reads a setting only when the game
+starts, add `restart = true` (C++: `.needs_restart()` after it): the page then tells the player.
 
 Want a page in your own look instead? [docs/LOOK.md](docs/LOOK.md) says what you can change here, and how to hook a page
 you draw yourself into the same list, with an example to copy.
@@ -70,12 +74,13 @@ local settings = ModSettings.register({
     end,
 })
 
+settings.ready(function() ... end) -- runs once: from here on `get` gives what the player chose
 if settings.get("enabled") then ... end
 settings.set("enabled", false) -- when your mod changes it itself, say by a hotkey
 ```
 
 `get` returns true or false for a switch, a number, or the option's place (from 1) for a list. Call `register` while
-the script loads. A mistake stops the script, and `vise.log` names the row and what is wrong.
+the script loads. What you need at the start, read in `ready`: before that `get` can still give an older value. A mistake stops the script, and `vise.log` names the row and what is wrong.
 
 ### C++
 
@@ -91,7 +96,7 @@ settings.toggle("enabled", "Enabled", true)
     .on_change([](std::string_view key, int value) { /* ... */ })
     .start(vise::Host(host));
 
-if (settings.get("enabled")) { /* ... */ } // from any thread
+if (settings.get("enabled")) { /* ... */ } // after start(), from any thread
 ```
 
 ### A settings file
@@ -109,7 +114,7 @@ If your mod reads lines like `range = 5` from a text file, describe them in
   "rows": [
     { "kind": "switch", "key": "enabled", "label": "Enabled", "default": true },
     { "kind": "number", "key": "range", "section": "Advanced", "label": "Range", "low": 1, "high": 10, "default": 5,
-      "help": "Restart the game to apply." }
+      "help": "How far away the mod looks.", "restart": true }
   ]
 }
 ```

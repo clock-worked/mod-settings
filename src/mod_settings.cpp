@@ -9,9 +9,11 @@
 #include "icon.hpp"
 #include "input.hpp"
 
+#include <atomic>
 #include <cstdarg>
 #include <cstdio>
 #include <mutex>
+#include <thread>
 
 namespace {
 
@@ -110,6 +112,31 @@ void update_lines()
     }
 }
 
+// The player wants the game closed: ask its window to, as Alt+F4 does, and end it if that does nothing.
+BOOL CALLBACK close_window(HWND window, LPARAM)
+{
+    DWORD process = 0;
+    GetWindowThreadProcessId(window, &process);
+    if (process == GetCurrentProcessId() && IsWindowVisible(window) && !GetWindow(window, GW_OWNER))
+        PostMessageW(window, WM_CLOSE, 0, 0);
+    return TRUE;
+}
+void quit()
+{
+    static std::atomic<bool> once{false};
+    if (once.exchange(true))
+        return;
+    say("quitting, as the player asked");
+    HMODULE self = nullptr; // the thread runs this module's code, so keep it loaded
+    GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_PIN,
+                       reinterpret_cast<LPCWSTR>(&close_window), &self);
+    EnumWindows(close_window, 0);
+    std::thread([] {
+        Sleep(10000);
+        ExitProcess(0);
+    }).detach();
+}
+
 // ---- talking to mods
 
 // Later, not at once: a mod that is still loading does not hear us yet.
@@ -199,7 +226,7 @@ VISE_PLUGIN_ENTRY(const vise_host_api_v1* host, vise_plugin_info_v1* info) try
     if (folder.empty())
         return VISE_ERR_NOT_SUPPORTED;
     static settings::Store store(folder, [](const std::string& line) { say("%s", line.c_str()); });
-    static page::Page page(store, told);
+    static page::Page page(store, told, quit);
     g_store = &store;
     g_page = &page;
 
@@ -224,8 +251,12 @@ VISE_PLUGIN_ENTRY(const vise_host_api_v1* host, vise_plugin_info_v1* info) try
     }
     g_menu = true;
     update_lines();
-    g_icon = icon::start(api);
-    if (!g_icon)
+    // Extras Menu needs the same function of the game, and VISE gives it to one plugin only:
+    // without it Extras turns itself off, while we only lose a picture. So it goes first.
+    std::error_code error;
+    if (GetModuleHandleW(L"extras_menu.asi") || settings::fs::exists(folder / "plugins" / "extras_menu.asi", error))
+        say("VISE Plugins keeps VISE's icon: Extras Menu is here and needs that place in the game");
+    else if (g_icon = icon::start(api); !g_icon)
         say("VISE Plugins keeps VISE's icon: this is another game build, or another mod has changed its menu");
     say("%d mod(s) here with a settings file", store.count());
     return VISE_OK;

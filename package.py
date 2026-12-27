@@ -37,5 +37,6 @@ pack("Mod-Settings", {
     **{f"Mod Settings - {new}": (root / old).read_bytes() for old, new in papers.items()},
 })
 pack("Mod-Settings-SDK", read([library, "sdk/cpp/mod_settings.hpp", "sdk/cpp/mod_settings_json.hpp", "examples/cpp_mod.cpp",
-                               "examples/luau_mod.luau", "examples/own_page.cpp", *samples, "docs/FORMAT.md", "docs/LOOK.md",
+                               "examples/luau_mod.luau", "examples/own_page.cpp", "examples/settings_file/my_mod.json",
+                               "examples/settings_file/my_mod.ini", *samples, "docs/START.md", "docs/FORMAT.md", "docs/LOOK.md",
                                "docs/images/page.png", "docs/images/own-look.png", *papers]))

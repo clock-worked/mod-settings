@@ -15,6 +15,7 @@
 --       },
 --       on_change = function(key, value) end,
 --   })
+--   settings.ready(function() end)  -- runs once, when `get` gives what the player chose
 --   settings.get("on")          --> true
 --   settings.set("on", false)   -- when the mod changes it itself, say by a hotkey
 
@@ -29,6 +30,8 @@ export type Row = {
     options: { string }?,
     low: number?,
     high: number?,
+    lower_warning: string?,
+    restart: boolean?,
 }
 
 export type Mod = {
@@ -39,12 +42,14 @@ export type Mod = {
 }
 
 export type Settings = {
+    ready: (() -> ()) -> (),
     get: (string) -> any,
     set: (string, any) -> (),
 }
 
 local VERSION = 1 -- of the format, docs/FORMAT.md
 local MAX_ROWS, MAX_OPTIONS = 128, 96
+local READY_MS = 3000 -- the plugin answers within a few frames, if it is there
 
 local function plain(id: any): boolean
     return type(id) == "string" and #id <= 48 and string.match(id, "^[%w_%-]+$") ~= nil
@@ -84,6 +89,9 @@ local KINDS: { [string]: { problem: (any) -> string?, fit: (any, any) -> any } }
             end
             if not (whole(row.default) and row.default >= row.low and row.default <= row.high) then
                 return "default must be a whole number from low to high"
+            end
+            if row.lower_warning ~= nil and not words(row.lower_warning) then
+                return "lower_warning must be text of at most 255 letters"
             end
             return nil
         end,
@@ -146,6 +154,9 @@ function ModSettings.problem(mod: any): string?
         if row.help ~= nil and row.help ~= "" and not words(row.help) then
             return at .. ": help must be text of at most 255 letters"
         end
+        if row.restart ~= nil and type(row.restart) ~= "boolean" then
+            return at .. ": restart must be true or false"
+        end
         local kind = KINDS[row.kind]
         if kind == nil then
             return at .. ': kind must be "switch", "number" or "list"'
@@ -179,6 +190,7 @@ function ModSettings.register(mod: Mod): Settings
         table.insert(declared, {
             kind = row.kind, key = row.key, label = row.label, help = row.help, default = row.default,
             options = row.options, low = row.low, high = row.high, value = values[row.key],
+            lower_warning = row.lower_warning, restart = row.restart,
         })
     end
 
@@ -197,6 +209,21 @@ function ModSettings.register(mod: Mod): Settings
         if fitted ~= nil and keep(key, fitted) and mod.on_change ~= nil then
             mod.on_change(key, fitted)
         end
+    end
+
+    -- The plugin's answer comes after the script has loaded. Without the plugin there is
+    -- none, and the values we kept are all there is.
+    local is_ready = false
+    local waiting: { () -> () } = {}
+    local function now_ready()
+        if is_ready then
+            return
+        end
+        is_ready = true
+        for _, fn in ipairs(waiting) do
+            fn()
+        end
+        table.clear(waiting)
     end
 
     local function known(key: string): Row
@@ -223,10 +250,13 @@ function ModSettings.register(mod: Mod): Settings
                 heard(row.key, all.values[row.key])
             end
         end
+        now_ready()
     end)
     on("refused", function(answer)
         vise.log("mod_settings: " .. mod.id .. " is not in the menu: " .. tostring(answer.why))
+        now_ready()
     end)
+    vise.timer.after(READY_MS, now_ready)
 
     vise.events.emit("mod-settings:declare", { version = VERSION, id = mod.id, name = mod.name, rows = declared })
     vise.on_unload(function(reason: string)
@@ -236,6 +266,13 @@ function ModSettings.register(mod: Mod): Settings
     end)
 
     return {
+        ready = function(fn: () -> ())
+            if is_ready then
+                fn()
+            else
+                table.insert(waiting, fn)
+            end
+        end,
         get = function(key: string): any
             known(key)
             return values[key]

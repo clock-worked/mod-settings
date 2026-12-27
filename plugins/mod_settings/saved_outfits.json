@@ -9,18 +9,20 @@
       "kind": "switch",
       "key": "rename",
       "label": "Rename with any name",
-      "help": "On: type any name for a saved outfit. Off: pick one from the game's own list. Restart the game to apply.",
+      "help": "On: type any name for a saved outfit. Off: pick one from the game's own list.",
+      "restart": true,
       "default": true
     },
     {
       "kind": "number",
       "key": "saved_outfits",
       "label": "Saved outfits per character",
-      "help": "A lower number deletes the outfits in the places you remove. To lower it, edit saved_outfits.txt. Restart the game to apply.",
+      "help": "How many outfits each character can save. A lower number deletes the outfits in the places you remove.",
+      "restart": true,
       "low": 10,
       "high": 31,
       "default": 20,
-      "raise_only": true
+      "lower_warning": "Outfits above {value} are then deleted for good the next time the game saves."
     }
   ]
 }

@@ -14,7 +14,7 @@ One place for your mods' settings. **Mod Settings** gives each mod a page in the
 2. Pick a mod.
 3. Change what you like. The text on the right explains the chosen row.
 4. Go back. It is already saved, there is no Apply button.
-5. If the text says "Restart the game to apply", the mod uses the new value from the next start.
+5. If a row says "Restart needed", the mod uses the new value from the next start.
 
 A mod is not there? Adding one is up to its author, and the mod works fine without it.
 
@@ -47,7 +47,7 @@ Give your mod its own page. Pick the way that fits it:
 2. Add your rows and call `start` when your plugin loads.
 3. Read a value with `settings.get("key")`.
 
-Rows can be a **switch**, a **list** or a **number**. If a declaration has a mistake, `vise.log` says what is wrong. The Luau and C++ libraries also work for players without Mod Settings: your mod then uses its defaults.
+Rows can be a **switch**, a **list** or a **number**. If a declaration has a mistake, `vise.log` says what is wrong. The Luau and C++ libraries also work for players without Mod Settings: your mod then uses the values it knew last, or its defaults.
 
 Full guide, examples and SDK: https://github.com/clock-worked/mod-settings
 
@@ -59,7 +59,7 @@ Full guide, examples and SDK: https://github.com/clock-worked/mod-settings
 
 ## Good to know
 
-- Saved Outfits: the number can only go up here, because lowering it deletes outfits.
+- Saved Outfits: lowering the number deletes the outfits in the places you remove. The page warns you and asks first.
 - Before it first changes a mod's settings file, it keeps a copy ending in `.before-mod-settings`.
 - Texts are in English.
 

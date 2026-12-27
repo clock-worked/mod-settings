@@ -1732,5 +1732,119 @@
    "needs": "../x"
   },
   "plugin_only": true
+ },
+ {
+  "what": "a warning before lowering",
+  "why": "",
+  "declaration": {
+   "version": 1,
+   "id": "shop",
+   "name": "Shop",
+   "rows": [
+    {
+     "kind": "number",
+     "key": "n",
+     "label": "N",
+     "low": 1,
+     "high": 10,
+     "default": 5,
+     "lower_warning": "Gone above {value}."
+    }
+   ]
+  }
+ },
+ {
+  "what": "an empty warning",
+  "why": "lower_warning must be",
+  "declaration": {
+   "version": 1,
+   "id": "shop",
+   "name": "Shop",
+   "rows": [
+    {
+     "kind": "number",
+     "key": "n",
+     "label": "N",
+     "low": 1,
+     "high": 10,
+     "default": 5,
+     "lower_warning": ""
+    }
+   ]
+  }
+ },
+ {
+  "what": "a warning that is not text",
+  "why": "lower_warning must be",
+  "declaration": {
+   "version": 1,
+   "id": "shop",
+   "name": "Shop",
+   "rows": [
+    {
+     "kind": "number",
+     "key": "n",
+     "label": "N",
+     "low": 1,
+     "high": 10,
+     "default": 5,
+     "lower_warning": 5
+    }
+   ]
+  }
+ },
+ {
+  "what": "needs a restart",
+  "why": "",
+  "declaration": {
+   "version": 1,
+   "id": "shop",
+   "name": "Shop",
+   "rows": [
+    {
+     "kind": "switch",
+     "key": "on",
+     "label": "On",
+     "default": true,
+     "restart": true
+    }
+   ]
+  }
+ },
+ {
+  "what": "needs none",
+  "why": "",
+  "declaration": {
+   "version": 1,
+   "id": "shop",
+   "name": "Shop",
+   "rows": [
+    {
+     "kind": "switch",
+     "key": "on",
+     "label": "On",
+     "default": true,
+     "restart": false
+    }
+   ]
+  }
+ },
+ {
+  "what": "restart in words",
+  "why": "restart must be",
+  "declaration": {
+   "version": 1,
+   "id": "shop",
+   "name": "Shop",
+   "rows": [
+    {
+     "kind": "switch",
+     "key": "on",
+     "label": "On",
+     "default": true,
+     "restart": "yes"
+    }
+   ]
+  }
  }
 ]

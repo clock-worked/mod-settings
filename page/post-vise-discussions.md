@@ -29,7 +29,7 @@ local settings = ModSettings.register({
 })
 ```
 
-The Luau library also works for players who don't have Mod Settings: your mod just gets its defaults. There is a C++ header for `.asi` plugins too.
+The Luau library also works for players who don't have Mod Settings: your mod keeps the values it knew, or its defaults. Start here: https://github.com/clock-worked/mod-settings/blob/master/docs/START.md There is a C++ header for `.asi` plugins too.
 
 **Limits, so nobody is surprised**
 - Needs VISE 0.9.8 or newer.

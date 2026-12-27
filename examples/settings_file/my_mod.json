@@ -1,0 +1,38 @@
+{
+  "version": 1,
+  "id": "my_mod",
+  "name": "My Mod",
+  "file": "plugins/my_mod.ini",
+  "needs": "plugins/my_mod.asi",
+  "rows": [
+    {
+      "kind": "switch",
+      "key": "enabled",
+      "label": "Enabled",
+      "help": "Turns the whole mod on or off.",
+      "default": true
+    },
+    {
+      "kind": "list",
+      "key": "open_with",
+      "section": "Keys",
+      "label": "Open with",
+      "options": [{ "label": "Page Up", "value": "PAGEUP" }, { "label": "Home", "value": "HOME" }],
+      "default": 1,
+      "restart": true
+    },
+    {
+      "kind": "number",
+      "key": "places",
+      "section": "Limits",
+      "name": "max_places",
+      "label": "Saved places",
+      "help": "How many places the mod remembers.",
+      "low": 1,
+      "high": 20,
+      "default": 10,
+      "restart": true,
+      "lower_warning": "Places above {value} are then deleted."
+    }
+  ]
+}
