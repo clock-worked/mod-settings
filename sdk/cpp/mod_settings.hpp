@@ -1,4 +1,4 @@
-// Mod Settings 1.0.0. MIT License, Copyright (c) 2026 Chadwick2332.
+// Mod Settings 1.1.0. MIT License, Copyright (c) 2026 Chadwick2332.
 // Mod Settings for C++ plugins of VISE: your settings, on a page in the pause menu.
 // Copy this file and mod_settings_json.hpp into your project. Guide: README.md.
 //

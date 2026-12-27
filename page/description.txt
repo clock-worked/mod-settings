@@ -5,7 +5,7 @@ One place for your mods' settings. **Mod Settings** gives each mod a page in the
 - A line for each mod in **VISE Plugins**, and a page with its switches, lists and sliders
 - Controller, keyboard and mouse. The game stays paused
 - Help for every setting, and one press to go back to the defaults
-- Changes are saved at once, so quitting right after loses nothing
+- Changes are saved as you make them. It asks first if a lower number could delete something
 - A gear icon beside VISE Plugins, the only thing it changes in the game
 
 ## How to use it
@@ -13,20 +13,26 @@ One place for your mods' settings. **Mod Settings** gives each mod a page in the
 1. Pause the game and pick **VISE Plugins**.
 2. Pick a mod.
 3. Change what you like. The text on the right explains the chosen row.
-4. Go back. It is already saved, there is no Apply button.
+4. Go back. Changes are already saved, there is no Apply button. If a lower number could delete something, you are asked first.
 5. If a row says "Restart needed", the mod uses the new value from the next start.
 
 A mod is not there? Adding one is up to its author, and the mod works fine without it.
 
 ## What you see in it
 
-Each installed mod that supports it is listed. These work from day one:
+Each installed mod that supports it is listed. These work with it now:
 
+**My own mods:**
+- **Better Shopping** 1.1.0 or newer: how your progress is shown on racks, store cards and the map
+- **Better ATMs** 1.2.0 or newer: on or off, the starting digit, and what deposits start at
+- **Just Quit** 1.2.0 or newer: ask before quitting, or quit in one press
+
+**Mods by Vause:**
 - **Vehicle Trunk**, for [Extended Trunk Outfits](https://gta6-mods.fr/en/extended-trunk-outfits/)
 - **Hair Control**, for [Hair Control](https://gta6-mods.fr/en/hair-control/)
 - **Saved Outfits**, for [More Saved Outfits and Rename](https://gta6-mods.fr/en/more-saved-outfits-and-rename/)
 
-These three mods are by **Vause**, who agreed to have them here. They are not included. **Something wrong in the menu? Tell me, not Vause:** the menu is mine. They read their settings when the game starts, so restart after a change. With none of them installed, there is nothing to show yet.
+The last three are by **Vause**, who agreed to have them here. None of these mods is included. **Something wrong in the menu? Tell me, not Vause:** the menu is mine. Vause's mods read their settings when the game starts, so restart after a change. With none of them installed, there is nothing to show yet.
 
 ## For mod developers
 
@@ -57,11 +63,13 @@ Full guide, examples and SDK: https://github.com/clock-worked/mod-settings
 
 > **Do not put this mod in the `mods` folder.** It runs through VISE.
 
+> **Warning: do not use this together with [Extras Menu](https://gta6-mods.fr/en/extras-menu/).** Both change the same part of the pause menu, and running them at the same time is not supported. Use one or the other.
+
 ## Good to know
 
-- Saved Outfits: lowering the number deletes the outfits in the places you remove. The page warns you and asks first.
+- Saved Outfits: lowering the number deletes the outfits in the places you remove. The page warns you and asks when you leave it.
 - Before it first changes a mod's settings file, it keeps a copy ending in `.before-mod-settings`.
-- Texts are in English.
+- The menu follows the game's language: English, French, German, Italian, Spanish, Portuguese (Brazil), Polish, Russian, Korean, Japanese and Chinese. The translations are not checked by native speakers, so corrections are welcome. Each mod's own texts are in the language its author wrote.
 
 ## Credits
 

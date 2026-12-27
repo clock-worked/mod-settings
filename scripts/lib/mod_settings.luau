@@ -1,5 +1,5 @@
 --!strict
--- Mod Settings 1.0.0. MIT License, Copyright (c) 2026 Chadwick2332. Copy it into your mod.
+-- Mod Settings 1.1.0. MIT License, Copyright (c) 2026 Chadwick2332. Copy it into your mod.
 --
 -- Settings a mod declares get a page of their own, under "VISE Plugins"
 -- in the pause menu. Guide: README.md. Put a copy of this file in your own mod: it

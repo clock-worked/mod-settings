@@ -1,4 +1,4 @@
-// Mod Settings 1.0.0. MIT License, Copyright (c) 2026 Chadwick2332.
+// Mod Settings 1.1.0. MIT License, Copyright (c) 2026 Chadwick2332.
 // A small JSON reader and writer for mod_settings.hpp and the Mod Settings plugin.
 #pragma once
 

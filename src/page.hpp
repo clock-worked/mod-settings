@@ -4,7 +4,9 @@
 // because both open from the same list.
 #pragma once
 
+#include "letters.hpp"
 #include "store.hpp"
+#include "words.hpp"
 
 #include <vise.h>
 
@@ -58,13 +60,20 @@ public:
     Page(settings::Store& store, Told told, Quit quit) : store_(store), told_(told), quit_(quit) {}
 
     bool open() const { return mod_ >= 0; }
+
+    void speak(const words::Words& w) // the language, from the next frame on
+    {
+        wanted_ = &w;
+        letters_.han = w.han;
+    }
     int mod() const { return mod_; }
 
     void show(int mod)
     {
         mod_ = mod;
         chosen_ = first_ = 0;
-        waiting_ = dragged_ = asked_ = reset_ = -1;
+        waiting_ = dragged_ = asked_ = -1;
+        risky_.clear();
         way_ = 0, sure_ = 0;
         started_ = closing_ = failed_ = quitting_ = false;
         id_ = store_.mod(mod).id;
@@ -73,9 +82,9 @@ public:
 
     void leave() // saves what is not saved yet, but nothing that needs a yes
     {
-        if (!risky())
-            keep();
-        waiting_ = asked_ = reset_ = -1;
+        keep();
+        asked_ = -1;
+        risky_.clear();
         mod_ = -1;
     }
 
@@ -85,8 +94,9 @@ public:
         if (!open() || store_.mod(mod_).id != id_)
             return false;
         list();
+        std::erase_if(risky_, [&](const Risky& x) { return store_.at(x.slot).mod != mod_; });
         if (asked_ >= 0 && store_.at(asked_).mod != mod_)
-            asked_ = reset_ = -1;
+            asked_ = -1;
         const Layout l(d.viewport_width, d.viewport_height);
         const u32 held = in.keys | in.pad;
         if (!started_) {
@@ -101,25 +111,36 @@ public:
             pad_ = true;
         else if ((pressed & in.keys) || moved || in.wheel)
             pad_ = false;
-        if (closing_ && !(held & (BACK | CLICK)))
+        if (closing_ && !(held & (BACK | ACCEPT | CLICK)))
             return false;
         if (asked_ >= 0)
-            answer(in, held, pressed, moved, l, now);
+            answer(in, held, pressed, moved, l);
         else if (!closing_ && !quitting_)
             act(in, held, pressed, moved, l, now);
-        if (waiting_ >= 0 && now - changed_ >= (risky() ? kAskMs : kSettleMs) && !(risky() && dragged_ >= 0))
+        if (waiting_ >= 0 && now - changed_ >= kSettleMs)
             keep();
+        letters_.begin(d);
+        if (checked_ != wanted_ || able_ != letters_.able())
+            checked_ = wanted_, able_ = letters_.able(),
+            w_ = letters_.can(std::string(wanted_->reset) + wanted_->back + wanted_->automatic) ? wanted_ : &words::kEnglish;
         paint(d, l, pad_ ? in.kind : Pad::None, std::min(1.f, static_cast<float>(now - opened_ + 20) / 140));
+        letters_.end(d);
         return true;
     }
 
     int chosen() const { return chosen_; } // for tests: the row, the number of rows, a row's value
     int count() const { return count_; }
-    int value(int k) const { return waiting_ == rows_[k] || asked_ == rows_[k] ? next_ : store_.at(rows_[k]).s.value; }
+    int value(int k) const
+    {
+        if (waiting_ == rows_[k])
+            return next_;
+        const Risky* const x = unsaved(k);
+        return x ? x->value : store_.at(rows_[k]).s.value;
+    }
     bool asking() const { return asked_ >= 0; }
 
 private:
-    static constexpr u64 kSettleMs = 400, kAskMs = 1200, kRepeatMs = 320, kStepMs = 70, kFastMs = 1500, kSureMs = 4000;
+    static constexpr u64 kSettleMs = 400, kRepeatMs = 320, kStepMs = 70, kFastMs = 1500, kSureMs = 4000;
 
     const settings::Setting& at(int k) const { return store_.at(rows_[k]).s; }
     bool on_reset() const { return count_ && chosen_ == count_; } // the last line
@@ -133,7 +154,14 @@ private:
         chosen_ = std::clamp(chosen_, 0, count_);
     }
 
-    bool risky() const { return waiting_ >= 0 && next_ < store_.at(waiting_).s.lowest(); } // needs a yes first
+    struct Risky { // a number lowered so far that it needs a yes: asked when the player leaves
+        int slot, value;
+    };
+    const Risky* unsaved(int k) const
+    {
+        const auto x = std::find_if(risky_.begin(), risky_.end(), [&](const Risky& y) { return y.slot == rows_[k]; });
+        return x == risky_.end() ? nullptr : &*x;
+    }
 
     // A value being changed is saved once it rests, not at every step of a slider.
     void propose(int k, int v, u64 now)
@@ -142,7 +170,7 @@ private:
         if (waiting_ != rows_[k])
             keep();
         v = s.clamp(v);
-        if (asked_ >= 0 || v == value(k))
+        if (v == value(k))
             return;
         waiting_ = rows_[k], next_ = v, changed_ = now, failed_ = false;
         if (s.kind == settings::Kind::Switch)
@@ -151,32 +179,45 @@ private:
     void keep()
     {
         const int i = std::exchange(waiting_, -1);
-        if (i < 0 || store_.at(i).mod != mod_ || store_.at(i).s.value == next_)
+        if (i < 0 || store_.at(i).mod != mod_)
             return;
-        if (next_ < store_.at(i).s.lowest()) {
-            asked_ = i, pick_ = CANCEL;
-            for (int k = 0; k < count_; ++k)
-                if (rows_[k] == i)
-                    chosen_ = k;
-            return;
-        }
-        save(i, false);
+        std::erase_if(risky_, [&](const Risky& x) { return x.slot == i; });
+        if (next_ < store_.at(i).s.lowest())
+            risky_.push_back({i, next_});
+        else if (next_ != store_.at(i).s.value)
+            save(i, next_, false);
     }
-    void save(int i, bool sure)
+    void save(int i, int v, bool sure)
     {
-        if (store_.change(i, next_, sure))
+        if (store_.change(i, v, sure))
             told_(i);
         else
             failed_ = true;
     }
 
-    // The question before a number with a warning is lowered. Quitting is a choice only when
-    // the mod needs a restart.
+    // The question for a lowered number, when the player leaves the page. Quitting is a choice
+    // only when the mod needs a restart. Back returns to the page, with nothing decided.
     enum Pick { QUIT, LATER, CANCEL };
     int first_pick() const { return store_.at(asked_).s.restart ? QUIT : LATER; }
-    void answer(const Input& in, u32 held, u32 pressed, bool moved, const Layout& l, u64 now)
+    bool ask() // false: nothing to ask
+    {
+        std::erase_if(risky_, [&](const Risky& x) { return x.value >= store_.at(x.slot).s.lowest(); }); // the mod changed it
+        if (risky_.empty())
+            return false;
+        asked_ = risky_.front().slot, pick_ = CANCEL;
+        for (int k = 0; k < count_; ++k)
+            if (rows_[k] == asked_)
+                chosen_ = k;
+        return true;
+    }
+    void answer(const Input& in, u32 held, u32 pressed, bool moved, const Layout& l)
     {
         way_ = held & (UP | DOWN | LEFT | RIGHT);
+        if (pressed & BACK) {
+            asked_ = -1;
+            quitting_ = false;
+            return;
+        }
         if (pressed & (LEFT | UP))
             pick_ = std::max(pick_ - 1, first_pick());
         if (pressed & (RIGHT | DOWN))
@@ -188,20 +229,24 @@ private:
         const bool click = (pressed & CLICK) && under >= 0;
         if ((moved || click) && under >= 0)
             pick_ = under;
-        if (pressed & BACK)
-            pick_ = CANCEL;
-        else if (!(pressed & ACCEPT) && !click)
+        if (!(pressed & ACCEPT) && !click)
             return;
-        const int i = std::exchange(asked_, -1);
+        asked_ = -1;
+        const Risky x = risky_.front();
+        risky_.erase(risky_.begin());
         if (pick_ != CANCEL) {
             failed_ = false;
-            save(i, true);
+            save(x.slot, x.value, true);
             quitting_ = !failed_ && (quitting_ || pick_ == QUIT);
+            if (failed_)
+                return; // the page says so
         }
-        if (reset_ >= 0)
-            put_back(now);
-        if (quitting_ && asked_ < 0)
+        if (ask())
+            return;
+        if (quitting_)
             quit_();
+        else
+            closing_ = true;
     }
 
     void step(int k, int by, bool fast, u64 now)
@@ -224,27 +269,19 @@ private:
             sure_ = now;
             return;
         }
-        sure_ = reset_ = 0;
-        put_back(now);
-    }
-    void put_back(u64 now) // from row reset_ on; stops at a question, and goes on after it
-    {
-        while (reset_ < count_ && asked_ < 0) {
-            propose(reset_, at(reset_).normal, now);
+        sure_ = 0;
+        for (int k = 0; k < count_; ++k) {
+            propose(k, at(k).normal, now);
             keep();
-            ++reset_;
         }
-        if (asked_ < 0)
-            reset_ = -1;
     }
-
     void act(const Input& in, u32 held, u32 pressed, bool moved, const Layout& l, u64 now)
     {
         if (sure_ && now - sure_ > kSureMs)
             sure_ = 0;
         if (pressed & BACK) {
             keep();
-            closing_ = asked_ < 0;
+            closing_ = !ask();
             return;
         }
         // One direction at a time, again and again while it is held.
@@ -275,8 +312,6 @@ private:
             keep(), sure_ = 0;
         first_ = std::clamp(first_, std::max(0, chosen_ - l.rows() + 1), chosen_);
         first_ = std::min(first_, std::max(0, lines - l.rows()));
-        if (asked_ >= 0)
-            return;
 
         const bool clicked = click && under == chosen_;
         if (on_reset()) {
@@ -294,8 +329,6 @@ private:
             if (dragged_ == chosen_)
                 propose(chosen_, s.low + static_cast<int>(std::lround(std::clamp((in.x - track.x) / track.w, 0.f, 1.f) *
                                                                       (double(s.high) - s.low))), now);
-            if (pressed & ACCEPT)
-                keep();
         } else if ((pressed & ACCEPT) || clicked) {
             if (s.kind == settings::Kind::Switch)
                 propose(chosen_, !value(chosen_), now);
@@ -311,17 +344,21 @@ private:
     };
     static constexpr Color LIGHT{.98f, .97f, .99f}, SOFT{.92f, .86f, .95f}, DARK{.09f, .07f, .11f}, PINK{.937f, .459f, .663f};
 
-    static vise_str_view_t view(std::string_view s) { return {s.data(), s.size()}; }
-    static float measure(const vise_draw_api_v1& d, std::string_view s, float size, int weight)
+    float measure(const vise_draw_api_v1& d, std::string_view s, float size, int weight)
     {
-        float w = 0, h = 0;
-        d.measure_text_px(d.ctx, view(s), size, weight, &w, &h);
-        return w;
+        return letters_.measure(d, s, size, weight);
     }
-    static void text(const vise_draw_api_v1& d, float x, float y, std::string_view s, float size, int weight, Color c,
-                     float a, int align = VISE_TEXT_ALIGN_LEFT)
+    void text(const vise_draw_api_v1& d, float x, float y, std::string_view s, float size, int weight, Color c, float a,
+              int align = VISE_TEXT_ALIGN_LEFT)
     {
-        d.draw_text_px(d.ctx, x, y, view(s), std::max(1.f, std::round(size)), weight, c.r, c.g, c.b, a, align);
+        letters_.draw(d, x, y, s, std::max(1.f, std::round(size)), weight, c.r, c.g, c.b, a, align);
+    }
+    static std::string with(std::string_view s, std::string_view value) // {value} becomes the value
+    {
+        std::string out(s);
+        for (size_t at = 0; (at = out.find("{value}", at)) != out.npos; at += value.size())
+            out.replace(at, 7, value);
+        return out;
     }
     static size_t whole(std::string_view s, size_t n) // never cuts a letter in two
     {
@@ -329,7 +366,7 @@ private:
             --n;
         return n;
     }
-    static std::string fit(const vise_draw_api_v1& d, std::string_view s, float size, int weight, float room)
+    std::string fit(const vise_draw_api_v1& d, std::string_view s, float size, int weight, float room)
     {
         if (measure(d, s, size, weight) <= room)
             return std::string(s);
@@ -341,13 +378,37 @@ private:
         } while (n && measure(d, cut, size, weight) > room);
         return cut;
     }
-    static float paragraph(const vise_draw_api_v1& d, float x, float y, float room, std::string_view s, float size, Color c,
-                           float a) // where the next line would be
+    // Where a line may end next, after byte `from`: at a space, or between two letters of a language without spaces,
+    // but never before a mark that closes or after one that opens.
+    static size_t next_end(std::string_view s, size_t from)
+    {
+        static constexpr std::u32string_view closing = U"、。，．！？：；）」』】》〉”’ーっゃゅょッャュョ", opening = U"（「『【《〈“‘";
+        const auto letter = [&](size_t at) {
+            size_t end = at + 1;
+            while (end < s.size() && (s[end] & 0xC0) == 0x80)
+                ++end;
+            return letters::points(s.substr(at, end - at))[0];
+        };
+        for (size_t at = from; at < s.size();) {
+            size_t next = at + 1;
+            while (next < s.size() && (s[next] & 0xC0) == 0x80)
+                ++next;
+            if (next >= s.size() || s[next] == ' ')
+                return next;
+            const char32_t a = letter(at), b = letter(next);
+            if (s[at] != ' ' && (letters::is_wide(a) || letters::is_wide(b)) && closing.find(b) == closing.npos && opening.find(a) == opening.npos)
+                return next;
+            at = next;
+        }
+        return s.size();
+    }
+    float paragraph(const vise_draw_api_v1& d, float x, float y, float room, std::string_view s, float size, Color c,
+                    float a) // where the next line would be
     {
         for (size_t from = 0; from < s.size();) {
             size_t end = from;
             for (size_t next = from; next < s.size();) {
-                next = std::min(s.find(' ', next + 1), s.size());
+                next = next_end(s, next);
                 if (end > from && measure(d, s.substr(from, next - from), size, VISE_TEXT_WEIGHT_REGULAR) > room)
                     break;
                 end = next;
@@ -355,11 +416,11 @@ private:
             text(d, x, y, fit(d, s.substr(from, end - from), size, VISE_TEXT_WEIGHT_REGULAR, room), size,
                  VISE_TEXT_WEIGHT_REGULAR, c, a);
             y += size * 1.5f;
-            from = end + 1;
+            from = end < s.size() && s[end] == ' ' ? end + 1 : end;
         }
         return y;
     }
-    static void key(const vise_draw_api_v1& d, float& right, float y, float s, std::string_view what, std::string_view name,
+    void key(const vise_draw_api_v1& d, float& right, float y, float s, std::string_view what, std::string_view name,
                     float a)
     {
         const float size = std::round(15 * s), w = std::max(28 * s, measure(d, name, size, VISE_TEXT_WEIGHT_BOLD) + 16 * s);
@@ -370,9 +431,9 @@ private:
         right -= measure(d, what, std::round(18 * s), VISE_TEXT_WEIGHT_SEMIBOLD) + 28 * s;
     }
 
-    static std::string said(const settings::Setting& s, int v)
+    std::string said(const settings::Setting& s, int v) const
     {
-        return s.kind == settings::Kind::Switch ? v ? "On" : "Off" : s.kind == settings::Kind::List ? s.option(v) : std::to_string(v);
+        return s.kind == settings::Kind::Switch ? v ? w_->on : w_->off : s.kind == settings::Kind::List ? s.option(v) : std::to_string(v);
     }
 
     void line(const vise_draw_api_v1& d, const Layout& l, int k, float a)
@@ -390,25 +451,25 @@ private:
             d.draw_rect(d.ctx, r.x, r.y + r.h - 1, r.w, 1, 1, 1, 1, .14f * a, 0);
         const int weight = chosen ? VISE_TEXT_WEIGHT_SEMIBOLD : VISE_TEXT_WEIGHT_REGULAR;
         const Rect track = l.track(k - first_);
-        const bool waits = !last && at(k).waits();
+        const char* const mark = last ? nullptr : unsaved(k) ? w_->not_saved : at(k).waits() ? w_->restart_needed : nullptr;
         const auto label = [&](std::string_view words, float room) {
-            text(d, r.x + 16 * s, middle - (waits ? 23 : 14) * s, fit(d, words, 20 * s, weight, room), 20 * s, weight, ink, a);
-            if (waits)
-                text(d, r.x + 16 * s, middle + 3 * s, "Restart needed", 15 * s, VISE_TEXT_WEIGHT_SEMIBOLD,
+            text(d, r.x + 16 * s, middle - (mark ? 23 : 14) * s, fit(d, words, 20 * s, weight, room), 20 * s, weight, ink, a);
+            if (mark)
+                text(d, r.x + 16 * s, middle + 3 * s, mark, 15 * s, VISE_TEXT_WEIGHT_SEMIBOLD,
                      chosen ? Color{.70f, .13f, .40f} : Color{.98f, .66f, .81f}, a);
         };
         if (last)
-            return label(sure_ ? "Press again to reset this mod" : "Reset to defaults", r.w - 32 * s);
+            return label(sure_ ? w_->reset_sure : w_->reset, r.w - 32 * s);
         const settings::Setting& set = at(k);
         const int v = value(k);
         if (set.kind == settings::Kind::Switch) {
-            label(set.label, r.w - 150 * s);
+            label(set.label, r.w - 190 * s);
             const float w = std::round(48 * s), h = std::round(24 * s), x = end - w, y = middle - h / 2, pad = h * .15f,
                         knob = h - 2 * pad;
             const Color back = v ? PINK : chosen ? Color{.48f, .42f, .52f} : Color{.31f, .22f, .36f};
             d.draw_rect(d.ctx, x, y, w, h, back.r, back.g, back.b, (v ? .96f : .65f) * a, h / 2);
             d.draw_rect(d.ctx, v ? x + w - knob - pad : x + pad, y + pad, knob, knob, .99f, .98f, 1, a, knob / 2);
-            text(d, x - 12 * s, middle - 11 * s, v ? "ON" : "OFF", 16 * s, VISE_TEXT_WEIGHT_SEMIBOLD, ink, a,
+            text(d, x - 12 * s, middle - 11 * s, v ? w_->on_big : w_->off_big, 16 * s, VISE_TEXT_WEIGHT_SEMIBOLD, ink, a,
                  VISE_TEXT_ALIGN_RIGHT);
             return;
         }
@@ -445,7 +506,7 @@ private:
         for (int k = first_; k < first_ + shown; ++k)
             line(d, l, k, a);
         if (!count_)
-            text(d, l.left, l.top + 8 * s, "This mod has nothing to set right now.", 20 * s, VISE_TEXT_WEIGHT_REGULAR, SOFT, a);
+            text(d, l.left, l.top + 8 * s, w_->nothing, 20 * s, VISE_TEXT_WEIGHT_REGULAR, SOFT, a);
         const float bar = l.left + l.width + 18 * s, whole_h = std::max(1, shown) * l.row;
         d.draw_rect(d.ctx, bar, l.top, 3 * s, whole_h, 1, 1, 1, .2f * a, 1.5f * s);
         if (lines > shown)
@@ -453,17 +514,20 @@ private:
 
         if (count_) {
             const bool last = on_reset();
-            const std::string_view help = last ? "Puts every setting on this page back to how the mod came." : at(chosen_).help;
+            const std::string_view help = last ? std::string_view(w_->reset_help) : at(chosen_).help;
             text(d, l.about, l.top + 4 * s,
-                 fit(d, last ? "Reset to defaults" : at(chosen_).label, 28 * s, VISE_TEXT_WEIGHT_BOLD, l.about_w), 28 * s,
+                 fit(d, last ? std::string_view(w_->reset) : at(chosen_).label, 28 * s, VISE_TEXT_WEIGHT_BOLD, l.about_w), 28 * s,
                  VISE_TEXT_WEIGHT_BOLD, LIGHT, a);
             d.draw_rect_gradient(d.ctx, l.about, l.top + 46 * s, std::min(320 * s, l.about_w), 2 * s, PINK.r, PINK.g, PINK.b,
                                  .9f * a, PINK.r, PINK.g, PINK.b, 0, VISE_GRADIENT_HORIZONTAL);
             float y = paragraph(d, l.about, l.top + 62 * s, l.about_w, help, std::round(19 * s), SOFT, a);
-            if (!last && at(chosen_).restart)
+            if (!last && unsaved(chosen_))
                 paragraph(d, l.about, y + (help.empty() ? 0 : 10 * s), l.about_w,
-                          at(chosen_).waits() ? "Restart needed. Until then the mod uses: " + said(at(chosen_), at(chosen_).start)
-                                              : "Applies after a restart.",
+                          w_->not_saved_help, std::round(17 * s), {1, .8f, .88f}, a);
+            else if (!last && at(chosen_).restart)
+                paragraph(d, l.about, y + (help.empty() ? 0 : 10 * s), l.about_w,
+                          at(chosen_).waits() ? with(w_->until_restart, said(at(chosen_), at(chosen_).start))
+                                              : std::string(w_->after_restart),
                           std::round(17 * s), {1, .8f, .88f}, a);
             text(d, l.left, l.h - 88 * s, std::to_string(chosen_ + 1) + "  /  " + std::to_string(lines), 17 * s,
                  VISE_TEXT_WEIGHT_SEMIBOLD, SOFT, .85f * a);
@@ -472,21 +536,21 @@ private:
         if (asked_ >= 0)
             return question(d, l, keys_of(pad), a);
         if (quitting_)
-            text(d, l.left, foot - 10 * s, "Saved. Closing the game...", 16 * s, VISE_TEXT_WEIGHT_SEMIBOLD, LIGHT, a);
+            text(d, l.left, foot - 10 * s, w_->closing, 16 * s, VISE_TEXT_WEIGHT_SEMIBOLD, LIGHT, a);
         else if (failed_)
-            text(d, l.left, foot - 10 * s, "The last change could not be saved. vise.log says why.", 16 * s,
+            text(d, l.left, foot - 10 * s, w_->failed, 16 * s,
                  VISE_TEXT_WEIGHT_SEMIBOLD, {1, .6f, .6f}, a);
         else
-            text(d, l.left, foot - 10 * s, "Changes are saved automatically.", 16 * s, VISE_TEXT_WEIGHT_REGULAR, SOFT, .8f * a);
+            text(d, l.left, foot - 10 * s, w_->automatic, 16 * s, VISE_TEXT_WEIGHT_REGULAR, SOFT, .8f * a);
 
         const bool keys = pad == Pad::None;
         const auto [accept, back] = keys_of(pad);
         float right = l.right;
-        key(d, right, foot, s, "BACK", back, a);
+        key(d, right, foot, s, w_->back, back, a);
         if (count_ && !on_reset() && at(chosen_).kind != settings::Kind::Switch)
-            key(d, right, foot, s, "CHANGE", keys ? "A / D" : "LEFT / RIGHT", a);
+            key(d, right, foot, s, w_->change, keys ? "A / D" : w_->left_right, a);
         else if (count_)
-            key(d, right, foot, s, on_reset() ? "RESET" : "TOGGLE", accept, a);
+            key(d, right, foot, s, on_reset() ? w_->put_back : w_->toggle, accept, a);
     }
 
     struct Keys {
@@ -503,43 +567,45 @@ private:
         const float s = l.s;
         const Rect box = l.box();
         const settings::Setting& set = store_.at(asked_).s;
-        const std::string number = std::to_string(next_);
-        std::string words = (set.restart ? "This applies after a restart. " : "") + set.warning;
-        for (size_t at; (at = words.find("{value}")) != words.npos;)
-            words.replace(at, 7, number);
+        const std::string number = std::to_string(risky_.front().value), stay = with(w_->keep, std::to_string(set.value));
+        const std::string words = (set.restart ? std::string(w_->applies_later) + " " : "") + with(set.warning, number);
         d.draw_rect(d.ctx, 0, 0, l.w, l.h, .05f, .02f, .07f, .72f * a, 0);
         d.draw_rect(d.ctx, box.x, box.y, box.w, box.h, .20f, .11f, .24f, a, 10 * s);
         const float x = box.x + 40 * s, room = box.w - 80 * s;
         text(d, x, box.y + 34 * s, fit(d, set.label, 18 * s, VISE_TEXT_WEIGHT_SEMIBOLD, room), 18 * s, VISE_TEXT_WEIGHT_SEMIBOLD,
              {.96f, .72f, .84f}, a);
-        text(d, x, box.y + 58 * s, "Lower it to " + number + "?", 32 * s, VISE_TEXT_WEIGHT_BOLD, LIGHT, a);
+        text(d, x, box.y + 58 * s, with(w_->lower_to, number), 32 * s, VISE_TEXT_WEIGHT_BOLD, LIGHT, a);
         paragraph(d, x, box.y + 116 * s, room, words, std::round(20 * s), LIGHT, a);
         if (set.restart)
-            paragraph(d, x, box.y + 284 * s, room, "Save and quit closes the game. Progress since your last save is lost.",
+            paragraph(d, x, box.y + 284 * s, room, w_->quit_loses,
                       std::round(17 * s), {1, .8f, .88f}, a);
-        const char* const NAMES[] = {"Save and quit", set.restart ? "Save, quit later" : "Lower it", "Cancel"};
+        const char* const NAMES[] = {w_->save_quit, set.restart ? w_->save_later : w_->lower_it, stay.c_str()};
         for (int b = first_pick(); b <= CANCEL; ++b) {
             const Rect r = l.button(b);
             const bool on = b == pick_;
             d.draw_rect(d.ctx, r.x, r.y, r.w, r.h, on ? .99f : .31f, on ? .98f : .22f, on ? 1 : .36f, a, 6 * s);
-            text(d, r.x + r.w / 2, r.y + 13 * s, NAMES[b], 20 * s, VISE_TEXT_WEIGHT_SEMIBOLD, on ? DARK : SOFT, a,
+            text(d, r.x + r.w / 2, r.y + 13 * s, fit(d, NAMES[b], 20 * s, VISE_TEXT_WEIGHT_SEMIBOLD, r.w - 12 * s), 20 * s, VISE_TEXT_WEIGHT_SEMIBOLD, on ? DARK : SOFT, a,
                  VISE_TEXT_ALIGN_CENTER);
         }
         float right = l.right;
-        key(d, right, l.h - 38 * s, s, "CANCEL", keys.back, a);
-        key(d, right, l.h - 38 * s, s, "SELECT", keys.accept, a);
+        key(d, right, l.h - 38 * s, s, w_->back, keys.back, a);
+        key(d, right, l.h - 38 * s, s, w_->select, keys.accept, a);
     }
 
     settings::Store& store_;
     Told told_;
     Quit quit_;
+    letters::Letters letters_;
+    const words::Words *wanted_ = &words::kEnglish, *w_ = wanted_; // the game's language, and what can be drawn
+    const words::Words* checked_ = nullptr;
+    bool able_ = true;
     std::string id_;
     int mod_ = -1;
     std::array<int, settings::kMaxModSettings> rows_{}; // the slots shown, top to bottom
     int count_ = 0, chosen_ = 0, first_ = 0;
     int waiting_ = -1, next_ = 0; // the slot whose new value is not saved yet
-    int asked_ = -1, pick_ = CANCEL; // the slot whose new value needs a yes, and the button chosen
-    int reset_ = -1;              // the row a reset goes on with after a question
+    std::vector<Risky> risky_;
+    int asked_ = -1, pick_ = CANCEL; // the slot the question is about, and the button chosen
     int dragged_ = -1;
     u32 was_ = 0, way_ = 0;
     u64 opened_ = 0, changed_ = 0, since_ = 0, again_ = 0, sure_ = 0;

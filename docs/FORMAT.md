@@ -26,7 +26,7 @@ Every row:
 | `value` | | The value the mod knows. Used until something is saved here |
 | `low`, `high` | number | Whole numbers |
 | `restart` | | `true`: your mod reads it only when the game starts. The page says so, and marks the row after a change until the restart. Do not repeat it in `help` |
-| `lower_warning` | number | For a number that can lose something when lowered: the text of a question the player must say yes to. `{value}` becomes the new number. With `restart` it is asked only below the value the game started with, and also offers to quit the game |
+| `lower_warning` | number | For a number that can lose something when lowered: the text of a question the player must say yes to. It comes when they leave the page; until then nothing is saved. `{value}` becomes the new number. With `restart` it is asked only below the value the game started with, and also offers to quit the game |
 | `options` | list | 2 to 96 texts. With `file`, each can be `{"label": "Page Up", "value": "PAGEUP"}`: `value` is the word in the file |
 | `section`, `name` | with `file` | Its line, when it is under an `[ini section]` or not named as `key` |
 

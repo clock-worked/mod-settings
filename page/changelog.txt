@@ -1,3 +1,10 @@
+1.1.0
+- The menu follows the game's language (11 languages)
+- Lowering a number that could delete something: the question now comes when you leave the page, not while you are changing it
+- Better Shopping 1.1.0, Better ATMs 1.2.0 and Just Quit 1.2.0 have a page
+- Not supported together with Extras Menu: use one or the other
+- Updating: close the game and extract the new version over the old one. Your settings are kept
+
 1.0.0
 First public release.
 - A page for each mod in the pause menu's VISE Plugins list

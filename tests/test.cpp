@@ -5,6 +5,7 @@
 #include <mod_settings.hpp>
 
 #include <cstdio>
+#include <map>
 
 static int checks = 0, failed = 0;
 #define CHECK(x) (++checks, (x) ? 0 : (++failed, std::printf("FAIL line %d: %s\n", __LINE__, #x)))
@@ -246,6 +247,45 @@ static void VISE_CALL measured(void*, vise_str_view_t s, float size, int32_t, fl
 {
     *w = static_cast<float>(s.len) * size * .5f, *h = size * 1.3f;
 }
+
+// VISE's canvases: numbered from 1, at most g_canvas_room of them
+static std::map<uint32_t, std::vector<uint8_t>> g_canvas;
+static uint32_t g_canvas_next = 1;
+static size_t g_canvas_room = 16;
+static int g_uploads;
+static uint32_t VISE_CALL canvas_new(void*, uint32_t w, uint32_t h)
+{
+    if (g_canvas.size() >= g_canvas_room || w > 1024 || h > 1024)
+        return 0;
+    g_canvas[g_canvas_next].assign(size_t{w} * h * 4, 0);
+    return g_canvas_next++;
+}
+static int32_t VISE_CALL canvas_fill(void*, uint32_t id, const uint8_t* p, size_t n, uint32_t)
+{
+    const auto at = g_canvas.find(id);
+    if (at == g_canvas.end() || at->second.size() != n)
+        return 0;
+    ++g_uploads;
+    at->second.assign(p, p + n);
+    return 1;
+}
+static int32_t VISE_CALL canvas_draw(void*, uint32_t id, float x, float y, float w, float h, float r, float g, float b, float a)
+{
+    if (!g_canvas.contains(id))
+        return 0;
+    char line[240];
+    std::snprintf(line, sizeof line, "C\tcanvas%u.raw\t%g\t%g\t%g\t%g\t%g\t%g\t%g\t%g\n", id, x, y, w, h, r, g, b, a);
+    g_drawn += line;
+    return 1;
+}
+static void VISE_CALL canvas_gone(void*, uint32_t id) { g_canvas.erase(id); }
+static void VISE_CALL clip_on(void*, float x, float y, float w, float h)
+{
+    char line[120];
+    std::snprintf(line, sizeof line, "K\t%g\t%g\t%g\t%g\n", x, y, w, h);
+    g_drawn += line;
+}
+static void VISE_CALL clip_off(void*) {}
 static int g_changes, g_quits;
 static bool drawn(const char* s) { return g_drawn.find(s) != g_drawn.npos; }
 
@@ -261,6 +301,8 @@ struct Player { // someone at the page
     {
         d.size = sizeof d, d.viewport_width = w, d.viewport_height = h;
         d.draw_rect = rect, d.draw_rect_gradient = fade, d.draw_text_px = words_at, d.measure_text_px = measured;
+        d.create_canvas = canvas_new, d.update_canvas = canvas_fill, d.draw_canvas = canvas_draw, d.destroy_canvas = canvas_gone;
+        d.push_clip_rect = clip_on, d.pop_clip_rect = clip_off;
         CHECK(store.declare(declaration).why.empty());
         g_changes = g_quits = 0;
         page.show(0);
@@ -435,82 +477,109 @@ static void page_lower() // a number that is risky to lower
     {
         Player p(RISKY);
         p.hold(RIGHT, 3500), p.rest(); // up is free, and so is the way back to the start
-        CHECK(n(p) == 10 && !p.page.asking());
+        CHECK(n(p) == 10);
         p.press(LEFT), p.press(LEFT), p.press(LEFT), p.press(LEFT), p.rest();
-        CHECK(n(p) == 6 && !p.page.asking() && g_changes == 2);
+        CHECK(n(p) == 6 && g_changes == 2 && !drawn("Not saved yet"));
 
-        p.press(LEFT), p.rest(); // lower: time to go on, then the question
-        CHECK(!p.page.asking() && p.page.value(0) == 5 && n(p) == 6);
-        p.press(LEFT), p.rest(), p.rest(), p.rest();
-        CHECK(p.page.asking() && n(p) == 6 && drawn("Lower it to 4?") && drawn("restart. Above 4 is lost, not 4.") && drawn("last save is lost"));
-        p.press(ACCEPT); // Cancel is chosen
-        CHECK(!p.page.asking() && n(p) == 6 && p.page.value(0) == 6 && g_changes == 2);
+        p.press(LEFT), p.press(LEFT); // lower: no question while the player is on the page
+        for (int i = 0; i < 20; ++i)
+            p.rest();
+        p.press(ACCEPT);
+        CHECK(!p.page.asking() && p.page.value(0) == 4 && n(p) == 6 && drawn("\tNot saved yet\n") && drawn("when you leave"));
+        p.press(DOWN), p.press(DOWN), p.press(ACCEPT); // other rows work, and are saved
+        CHECK(!p.page.asking() && p.page.value(0) == 4 && p.store.values("risk")["s"].flag && drawn("\tNot saved yet\n"));
 
-        p.press(LEFT), p.press(ACCEPT); // Enter asks at once
+        p.in.keys = BACK, p.frame(); // leaving asks
+        CHECK(p.page.asking() && p.page.chosen() == 0 && n(p) == 6);
+        CHECK(drawn("Lower it to 4?") && drawn("restart. Above 4 is lost, not 4.") && drawn("last save is lost") && drawn("\tKeep 6\n"));
+        p.frame(3000), p.in.keys = 0, p.frame();
+        CHECK(p.open_ && p.page.asking()); // Back was only let go
+        p.press(BACK); // back to the page, nothing decided
+        CHECK(p.open_ && !p.page.asking() && p.page.value(0) == 4 && n(p) == 6);
+
+        p.press(BACK), p.in.keys = ACCEPT, p.frame(); // Keep is chosen: it leaves, once Enter is up
+        CHECK(p.open_ && !p.page.asking() && n(p) == 6);
+        p.in.keys = 0, p.frame();
+        CHECK(!p.open_ && g_quits == 0);
+    }
+    {
+        Player p(RISKY);
+        CHECK(p.page.value(0) == 6);
+        p.press(LEFT), p.rest(), p.press(RIGHT), p.rest(); // put back: nothing to ask
+        CHECK(!drawn("Not saved yet"));
+        p.press(BACK);
+        CHECK(!p.open_ && g_changes == 0);
+    }
+    {
+        Player p(RISKY);
+        p.press(LEFT), p.press(BACK); // at once, before it rests
         CHECK(p.page.asking());
-        p.press(BACK); // that is a no, and the page stays
-        CHECK(!p.page.asking() && p.open_ && n(p) == 6);
-
-        p.press(LEFT), p.press(DOWN); // so does going to another row
-        CHECK(p.page.asking() && p.page.chosen() == 0);
-        p.press(RIGHT), p.press(LEFT), p.press(ACCEPT); // save, quit later
-        CHECK(n(p) == 5 && g_quits == 0 && g_changes == 3 && p.open_ && drawn("the mod uses: 6"));
-        p.press(RIGHT), p.rest(); // back up without a question
+        p.press(LEFT), p.press(ACCEPT); // save, quit later
+        CHECK(!p.open_ && n(p) == 5 && g_quits == 0 && g_changes == 1);
+        p.page.show(0), p.frame();
+        CHECK(drawn("the mod uses: 6"));
+        p.press(BACK);
+        CHECK(!p.open_); // it was asked already
+        p.page.show(0), p.frame(), p.press(RIGHT), p.rest(); // back up without a question
         CHECK(n(p) == 6 && !drawn("Restart needed") && drawn("Applies after a restart."));
 
-        p.press(LEFT);
-        p.in.keys = BACK, p.frame(); // going back asks too, and does not go while Back is held
-        CHECK(p.page.asking() && n(p) == 6);
-        p.frame(3000);
-        CHECK(p.page.asking());
-        p.in.keys = 0, p.frame();
-        CHECK(p.open_ && p.page.asking());
-        p.press(LEFT), p.press(LEFT), p.press(LEFT), p.press(ACCEPT); // save and quit
-        CHECK(n(p) == 5 && g_quits == 1 && drawn("Closing the game"));
+        p.press(LEFT), p.press(BACK), p.press(LEFT), p.press(LEFT), p.press(LEFT), p.press(ACCEPT); // save and quit
+        CHECK(n(p) == 5 && g_quits == 1 && p.open_ && drawn("Closing the game"));
         p.press(RIGHT), p.rest(), p.press(ACCEPT);
         CHECK(n(p) == 5 && g_quits == 1);
     }
     {
         Player p(RISKY); // the next start: 5 is what the mod has now
         CHECK(p.page.value(0) == 5 && !drawn("Restart needed"));
-        p.press(LEFT);
+        p.press(LEFT), p.rest();
         p.page.leave(); // the menu went away: nobody said yes
         CHECK(n(p) == 5 && g_changes == 0);
-        p.page.show(0), p.frame(), p.press(LEFT), p.press(ACCEPT);
+        p.page.show(0), p.frame();
+        CHECK(p.page.value(0) == 5);
+        p.press(LEFT), p.press(BACK);
         p.page.leave();
         CHECK(n(p) == 5 && !p.page.asking());
     }
     fresh();
     {
-        Player p(RISKY); // a reset asks for each, and does the rest
+        Player p(RISKY); // a reset does what it can; leaving asks for each of the rest
         p.press(UP), p.press(ACCEPT), p.press(ACCEPT);
-        CHECK(p.page.asking() && drawn("Lower it to 2?") && g_changes == 0);
+        CHECK(!p.page.asking() && g_changes == 1 && p.store.values("risk").dump() == R"({"n":6,"m":7,"s":true})");
+        p.press(BACK);
+        CHECK(drawn("Lower it to 2?"));
         p.press(LEFT), p.press(LEFT), p.press(ACCEPT); // quit, but only after the other question
         CHECK(p.page.asking() && drawn("Lower it to 3?") && n(p) == 2 && g_quits == 0);
-        p.press(ACCEPT);
-        CHECK(!p.page.asking() && g_quits == 1 && p.store.values("risk").dump() == R"({"n":2,"m":7,"s":true})");
+        p.press(BACK); // not leaving after all: no quitting either
+        CHECK(p.open_ && !p.page.asking() && g_quits == 0 && p.page.value(1) == 3);
+        p.press(BACK), p.press(LEFT), p.press(LEFT), p.press(ACCEPT);
+        CHECK(g_quits == 1 && p.store.values("risk").dump() == R"({"n":2,"m":3,"s":true})");
     }
     fresh();
     {
-        Player p(RISKY); // the mouse: no question while the slider is held
+        Player p(RISKY); // the mouse
         const Rect t = p.layout().track(0);
         p.mouse(t.x + 1, t.y + 5, true);
         p.frame(3000);
-        CHECK(!p.page.asking() && p.page.value(0) == 1);
-        p.mouse(t.x + 1, t.y + 5, false), p.frame(1300);
-        CHECK(p.page.asking());
+        p.mouse(t.x + 1, t.y + 5, false), p.frame(3000);
+        CHECK(!p.page.asking() && p.page.value(0) == 1 && n(p) == 6);
+        p.press(BACK);
         const Rect box = p.layout().box(), later = p.layout().button(1);
         p.mouse(box.x + 5, box.y + 5, true), p.mouse(box.x + 5, box.y + 5, false); // beside the buttons
         CHECK(p.page.asking() && n(p) == 6);
         p.mouse(later.x + 5, later.y + 5, true), p.mouse(later.x + 5, later.y + 5, false);
-        CHECK(!p.page.asking() && n(p) == 1 && g_quits == 0);
+        CHECK(!p.open_ && n(p) == 1 && g_quits == 0);
     }
     fresh();
     {
         Player p(RISKY);
         CHECK(!p.store.change(0, 5) && p.store.change(0, 5, true));
         CHECK(p.store.set("risk", "n", Json(8)) && !p.store.change(0, 7)); // the mod itself uses 8 now
-        p.press(LEFT), p.press(ACCEPT);
+        p.press(LEFT), p.rest();
+        CHECK(p.store.set("risk", "n", Json(4))); // and then less than the player's 7: nothing to ask
+        p.press(BACK);
+        CHECK(!p.open_ && n(p) == 4);
+        p.page.show(0), p.frame(), p.press(LEFT), p.press(BACK);
+        CHECK(p.page.asking());
         p.store.remove("risk"); // while the question is open
         p.frame();
         CHECK(!p.open_);
@@ -520,8 +589,8 @@ static void page_lower() // a number that is risky to lower
         Player p(R"({"version":1,"id":"risk","name":"Risk","file":"plugins/risk.txt","rows":[
             {"kind":"number","key":"n","label":"N","low":1,"high":10,"default":2,"restart":true,"lower_warning":"Gone."}]})");
         fs::remove(g_game / "plugins/risk.txt");
-        p.press(LEFT), p.press(ACCEPT), p.press(LEFT), p.press(LEFT), p.press(ACCEPT);
-        CHECK(!p.page.asking() && g_quits == 0 && g_changes == 0 && drawn("could not be saved") && p.page.value(0) == 6);
+        p.press(LEFT), p.press(BACK), p.press(LEFT), p.press(LEFT), p.press(ACCEPT);
+        CHECK(p.open_ && !p.page.asking() && g_quits == 0 && g_changes == 0 && drawn("could not be saved") && p.page.value(0) == 6);
     }
 }
 
@@ -546,14 +615,16 @@ static void page_restart() // rows a mod reads only when the game starts
         p.press(DOWN), p.press(ACCEPT); // the mark stays on the row; this one needs none
         CHECK(drawn("\tRestart needed\n") && !drawn("the mod uses") && !drawn("Applies after"));
 
-        p.press(DOWN), p.press(LEFT), p.press(ACCEPT); // no restart: no word of one, and no quitting
+        p.press(DOWN), p.press(LEFT), p.press(BACK); // no restart: no word of one, and no quitting
         CHECK(p.page.asking() && drawn("\tAbove 8 goes.") && drawn("\tLower it\n") && !drawn("quit"));
         const Rect none = p.layout().button(0);
         p.mouse(none.x + 5, none.y + 5, true), p.mouse(none.x + 5, none.y + 5, false);
         CHECK(p.page.asking());
         p.press(LEFT), p.press(LEFT), p.press(LEFT), p.press(ACCEPT);
-        CHECK(!p.page.asking() && p.page.value(3) == 8 && g_quits == 0);
-        p.press(RIGHT), p.rest(), p.press(LEFT), p.press(ACCEPT); // the mod used 9 at once, so it asks again
+        CHECK(!p.open_ && p.page.value(3) == 8 && g_quits == 0);
+        p.page.show(0), p.frame(), p.press(UP), p.press(UP), p.press(RIGHT), p.rest();
+        CHECK(p.page.value(3) == 9);
+        p.press(LEFT), p.press(BACK); // the mod used 9 at once, so it asks again
         CHECK(p.page.asking());
     }
     Player p(SLOW); // the next start
@@ -583,13 +654,184 @@ static void page_picture(const fs::path& source)
     write_file("restart.txt", g_drawn);
     for (int i = 0; i < 9; ++i)
         q.press(LEFT);
-    q.press(ACCEPT);
+    q.rest();
+    CHECK(drawn("Not saved yet"));
+    write_file("unsaved.txt", g_drawn);
+    q.press(BACK);
     CHECK(q.page.asking());
     write_file("question.txt", g_drawn);
 }
 
+// ---- languages
+
+static float wide_as(std::string_view s, float size, int weight) // on the screen, with Windows' fonts
+{
+    const bool latin = !letters::Letters::foreign(s);
+    const bool hangul = std::ranges::any_of(letters::points(s), letters::is_hangul), cjk = std::ranges::any_of(letters::points(s), letters::is_wide);
+    const wchar_t* face = hangul ? L"Malgun Gothic" : cjk && !latin ? L"Microsoft YaHei UI" : weight == 1 ? L"Segoe UI Semibold" : L"Segoe UI";
+    const HDC dc = CreateCompatibleDC(nullptr);
+    const HFONT font = CreateFontW(static_cast<int>(size), 0, 0, 0, weight == 0 ? 400 : weight == 1 ? 600 : 700, 0, 0, 0, DEFAULT_CHARSET, 0, 0, ANTIALIASED_QUALITY, 0, face);
+    const HGDIOBJ old = SelectObject(dc, font);
+    std::wstring w(s.size(), 0);
+    w.resize(MultiByteToWideChar(CP_UTF8, 0, s.data(), static_cast<int>(s.size()), w.data(), static_cast<int>(w.size())));
+    SIZE box{};
+    GetTextExtentPoint32W(dc, w.data(), static_cast<int>(w.size()), &box);
+    SelectObject(dc, old), DeleteObject(font), DeleteDC(dc);
+    return static_cast<float>(box.cx) * (hangul || (cjk && !latin) ? 1.15f : 1.f);
+}
+static void VISE_CALL measured_well(void*, vise_str_view_t s, float size, int32_t weight, float* w, float* h)
+{
+    *w = wide_as({s.data, s.len}, size, weight), *h = size;
+}
+
+// Every phrase has room where it stands, on a 1080p screen (everything scales) and on a 4:3 one.
+static void phrases()
+{
+    CHECK(words::of(0x08659ED8) == &words::kEnglish && words::of(0xAA176149) == &words::kWords[1]); // seen in the game
+    CHECK(!words::of(0) && !words::of(12345) && std::size(words::kWords) == 12);
+    for (const words::Code& code : words::kCodes)
+        CHECK(words::of(words::joaat(code.code)) && words::of(words::joaat(code.code))->code == code.words);
+    constexpr int HALF = VISE_TEXT_WEIGHT_SEMIBOLD, BOLD = VISE_TEXT_WEIGHT_BOLD;
+    for (const words::Words& w : words::kWords)
+        for (const page::Layout& l : {page::Layout(1920, 1080), page::Layout(1440, 1080)}) {
+            const auto fits = [&](const std::string& s, float size, int weight, float room) {
+                const float wide = wide_as(s, std::round(size * l.s), weight);
+                CHECK(wide <= room);
+                if (wide > room)
+                    std::printf("  %s at %g wide: \"%s\" is %g, room %g\n", w.code, l.w, s.c_str(), wide, room);
+            };
+            const auto number = [](std::string s) { return s.replace(s.find("{value}"), 7, "1000"); };
+            for (const char* mark : {w.not_saved, w.restart_needed})
+                fits(mark, 15, HALF, l.width / 2 - 32 * l.s);
+            for (const char* s : {w.reset, w.reset_sure})
+                fits(s, 20, HALF, l.width - 32 * l.s);
+            fits(w.reset, 28, BOLD, l.about_w);
+            fits(w.off_big, 16, HALF, 190 * l.s - 80 * l.s);
+            for (const std::string& s : {std::string(w.save_quit), std::string(w.save_later), std::string(w.lower_it), number(w.keep)})
+                fits(s, 20, HALF, l.button(0).w - 12 * l.s);
+            fits(number(w.lower_to), 32, BOLD, l.box().w - 80 * l.s);
+            float keys = 0; // the widest row of buttons at the foot
+            const auto key = [&](const char* what, const char* name) {
+                return wide_as(what, std::round(18 * l.s), HALF) + std::max(28 * l.s, wide_as(name, std::round(15 * l.s), BOLD) + 16 * l.s) + 38 * l.s;
+            };
+            for (const float second : {key(w.change, w.left_right), key(w.put_back, "ENTER"), key(w.toggle, "ENTER")})
+                keys = std::max(keys, key(w.back, "ESC") + second);
+            for (const char* s : {w.automatic, w.failed, w.closing})
+                fits(s, 16, HALF, l.right - l.left - keys);
+            for (const char* s : {w.not_saved, w.restart_needed, w.reset, w.reset_sure, w.on, w.off, w.on_big, w.off_big, w.nothing, w.reset_help,
+                                  w.not_saved_help, w.until_restart, w.after_restart, w.closing, w.failed, w.automatic, w.back, w.change, w.left_right,
+                                  w.put_back, w.toggle, w.select, w.lower_to, w.applies_later, w.quit_loses, w.save_quit, w.save_later, w.lower_it, w.keep}) {
+                letters::Letters drawer;
+                drawer.han = w.han;
+                CHECK(*s && drawer.can(s)); // there, and Windows has every letter
+            }
+        }
+}
+
+static const char KOREAN_MOD[] = R"({"version":1,"id":"kr","name":"내 모드","rows":[
+    {"kind":"number","key":"n","label":"개수","low":1,"high":10,"default":6,"restart":true,"lower_warning":"{value} 위는 삭제됩니다."}]})";
+
+static const words::Words& in(const char* code)
+{
+    for (const words::Words& w : words::kWords)
+        if (std::string_view(w.code) == code)
+            return w;
+    return words::kEnglish;
+}
+
+static void languages(const fs::path& source)
+{
+    using namespace page;
+    fs::remove_all(g_game / "plugins/mod_settings/saved");
+    std::string text;
+    CHECK(read_file(source / "plugins/mod_settings/saved_outfits.json", text));
+    for (const words::Words& w : words::kWords) { // the page and the question in each: tests/picture.py makes pictures
+        write_file(g_game / "plugins/saved_outfits.txt", "saved_outfits=20\nrename=1\n");
+        g_canvas.clear();
+        Player p(text.c_str());
+        p.d.measure_text_px = measured_well;
+        p.page.speak(w);
+        p.frame(500), p.press(ACCEPT), p.rest();
+        const bool own = letters::Letters::foreign(w.reset);
+        CHECK(drawn("C\tcanvas") == own && (own || drawn((std::string("\t") + w.restart_needed + "\n").c_str())));
+        const int before = g_uploads;
+        p.frame(), p.frame();
+        CHECK(g_uploads == before && g_canvas.size() == (own ? 1u : 0u)); // drawn once, then only shown
+        const std::string code = w.code;
+        write_file("page-" + code + ".txt", g_drawn);
+        p.press(DOWN), p.press(LEFT), p.rest(), p.press(BACK);
+        CHECK(p.page.asking());
+        write_file("question-" + code + ".txt", g_drawn);
+        for (const auto& [id, pixels] : g_canvas)
+            write_file("canvas" + std::to_string(id) + ".raw", std::string(pixels.begin(), pixels.end()));
+    }
+    g_canvas.clear();
+    fs::remove_all(g_game / "plugins/mod_settings/saved");
+    {
+        Player p(KOREAN_MOD); // a mod's own Korean words, in an English game
+        CHECK(g_canvas.size() == 1 && drawn("C\tcanvas") && drawn("Changes are saved"));
+        const auto [first, pixels] = *g_canvas.begin();
+        CHECK(std::ranges::count_if(pixels, [n = 0](uint8_t v) mutable { return n++ % 4 == 3 && v > 200; }) > 100); // letters are on it
+        g_canvas.clear(); // VISE starts its drawing anew: ours is gone
+        p.frame(), p.frame();
+        CHECK(g_canvas.size() == 1 && !g_canvas.contains(first) && drawn("C\tcanvas"));
+
+        for (int i = 0; i < 3000; ++i) { // more texts than the sheets hold
+            Json all;
+            CHECK(Json::parse(KOREAN_MOD, all) && all.fields.size());
+            std::string next = KOREAN_MOD;
+            next.replace(next.find("개수"), 6, "개수 " + std::to_string(i) + " 가나다라마바사아자차카타파하");
+            if (i % 10 == 0)
+                p.store.declare(next);
+            p.frame();
+        }
+        p.frame();
+        CHECK(g_canvas.size() <= 2 && drawn("C\tcanvas"));
+    }
+    g_canvas.clear();
+    g_canvas_room = 0; // other mods have all of VISE's canvases
+    {
+        Player p(SHOP);
+        p.page.speak(in("ja"));
+        for (int i = 0; i < 10; ++i)
+            p.frame();
+        CHECK(drawn("Changes are saved") && !drawn("C\t")); // English, not question marks
+        p.page.speak(in("ru"));
+        p.frame();
+        CHECK(drawn(in("ru").automatic)); // VISE has these letters
+    }
+    g_canvas_room = 16;
+    {
+        Player p(SHOP); // an older drawing table
+        p.d.size = offsetof(vise_draw_api_v1, create_canvas);
+        p.page.speak(in("ko")), p.frame();
+        CHECK(drawn("Changes are saved") && g_canvas.empty());
+        p.page.speak(in("de")), p.frame();
+        CHECK(drawn(in("de").automatic));
+    }
+}
+
+// test.exe draw <declaration.json> <out.txt>: the page of any mod at 4K, for tests/picture.py.
+static int draw_page(const char* declaration, const char* out)
+{
+    g_game = fs::temp_directory_path() / "mod-settings-draw";
+    fs::remove_all(g_game);
+    fs::create_directories(g_game / "plugins/mod_settings");
+    std::string text;
+    CHECK(read_file(declaration, text));
+    if (!failed) {
+        Player p(text.c_str(), 3840, 2160);
+        p.frame(500), p.rest();
+        CHECK(write_file(out, g_drawn));
+    }
+    fs::remove_all(g_game);
+    return failed ? 1 : 0;
+}
+
 int main(int count, char** given)
 {
+    if (count == 4 && !std::strcmp(given[1], "draw"))
+        return draw_page(given[2], given[3]);
     const fs::path source = count > 1 ? given[1] : ".";
     g_game = fs::temp_directory_path() / "mod-settings-test";
     fs::remove_all(g_game);
@@ -610,6 +852,8 @@ int main(int count, char** given)
     page_lower();
     page_restart();
     page_picture(source);
+    phrases();
+    languages(source);
     fs::remove_all(g_game);
     std::printf("%d checks, %d failed\n", checks, failed);
     return failed ? 1 : 0;

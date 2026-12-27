@@ -3,4 +3,6 @@
 3. Extract the zip into the folder with your launcher's `.exe` (VODKA: the folder with `vodka.exe`; LMB: the `bin` folder). You should now have `plugins/mod-settings.asi` and the folder `plugins/mod_settings`.
 4. Start the game, open the pause menu and pick **VISE Plugins**.
 
+**Warning:** do not use this together with Extras Menu. If you have it, remove `plugins/extras_menu.asi` first.
+
 **Uninstall:** close the game and delete `plugins/mod-settings.asi`, the folder `plugins/mod_settings` and `scripts/lib/mod_settings.luau`.

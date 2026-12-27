@@ -5,6 +5,7 @@
 //   icon.hpp                 the gear beside VISE Plugins, all we change in the game
 // and speaks the format of docs/FORMAT.md with other mods.
 #include <vise.hpp>
+#include <vise_natives.hpp>
 
 #include "icon.hpp"
 #include "input.hpp"
@@ -189,10 +190,29 @@ void VISE_CALL on_remove(void*, vise_str_view_t, vise_str_view_t json) try
 } catch (...) {
 }
 
+// The game's language, asked once a second. Natives can only be called here, on the script thread.
+void follow_language()
+{
+    static ULONGLONG next = 0;
+    static std::uint32_t known = 0;
+    if (GetTickCount64() < next)
+        return;
+    next = GetTickCount64() + 1000;
+    vise::NativeCall call;
+    if (g_host.invoke_native(vise::natives::LOCALIZATION::GET_CURRENT_LANGUAGE, call) != VISE_OK || !call.ctx.return_count ||
+        call.return_u32() == known)
+        return;
+    known = call.return_u32();
+    const words::Words* const w = words::of(known);
+    g_page->speak(w ? *w : words::kEnglish);
+    say("language 0x%08X: %s", known, w ? w->code : "not known, so English");
+}
+
 // Runs on the script thread, only while playing: a page still open was left with the menu.
 void VISE_CALL on_tick(void*, double) try
 {
     std::lock_guard l(g_lock);
+    follow_language();
     if (g_icon)
         icon::fetch();
     if (!g_page->open())
@@ -218,7 +238,7 @@ VISE_PLUGIN_ENTRY(const vise_host_api_v1* host, vise_plugin_info_v1* info) try
         return VISE_ERR_ABI_MISMATCH;
     if (g_store)
         return VISE_ERR_ALREADY_REGISTERED;
-    if (const auto status = vise::fill_info(info, "mod-settings", "1.0.0", "Chadwick2332"); status != VISE_OK)
+    if (const auto status = vise::fill_info(info, "mod-settings", "1.1.0", "Chadwick2332"); status != VISE_OK)
         return status;
     info->abi_minor = 10;
     g_host = api;

@@ -1,9 +1,10 @@
-"""Makes a picture of what test.exe wrote down: python tests/picture.py out/page.txt out/page.png"""
+"""Makes a picture of what test.exe wrote down: python tests/picture.py out/page.txt out/page.png [4k]"""
 import sys
+from pathlib import Path
 from PIL import Image, ImageDraw, ImageFont
 
 FONT = ("segoeui.ttf", "seguisb.ttf", "segoeuib.ttf")
-picture = Image.new("RGBA", (1920, 1080))
+picture = Image.new("RGBA", (3840, 2160) if len(sys.argv) > 3 else (1920, 1080))
 
 
 def rgba(values):
@@ -23,6 +24,18 @@ for line in open(sys.argv[1], encoding="utf-8"):
         font = ImageFont.truetype(FONT[weight], round(size * 0.75))
         ImageDraw.Draw(layer).text((x, y), v[9], rgba(v[4:8]), font, "lmr"[int(v[8])] + "a")
         put(layer)
+        continue
+    if kind == "K":  # the place on the page that the next canvas may show in
+        clip = [round(float(n)) for n in v]
+        continue
+    if kind == "C":
+        sheet = Image.frombytes("RGBA", (1024, 1024), (Path(sys.argv[1]).parent / v[0]).read_bytes())
+        x, y, w, h = (round(float(n)) for n in v[1:5])
+        sheet = sheet.resize((w, h)).crop((clip[0] - x, clip[1] - y, clip[0] - x + clip[2], clip[1] - y + clip[3]))
+        ink = rgba(v[5:9])
+        layer = Image.new("RGBA", sheet.size, ink[:3])
+        layer.putalpha(sheet.getchannel("A").point(lambda n: n * ink[3] // 255))
+        put(layer, clip[0], clip[1])
         continue
     x, y, w, h = map(float, v[:4])
     w, h = max(1, round(w)), max(1, round(h))

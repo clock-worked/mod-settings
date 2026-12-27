@@ -18,19 +18,25 @@ only on build 1.0.2.1 without Extras Menu, which needs the same place in the gam
 Extract the zip into the folder with your launcher's `.exe` (the one with `vise_core.dll`). You should then have
 `plugins\mod-settings.asi`, the folder `plugins\mod_settings\` and `scripts\lib\mod_settings.luau`.
 
-These mods, all by Vausito, have a page from the start:
+These mods have a page:
 
-- Vehicle Trunk: [Extended Trunk Outfits](https://gta6-mods.fr/en/extended-trunk-outfits/)
-- Hair Control: [Hair Control](https://gta6-mods.fr/en/hair-control/)
-- Saved Outfits: [More Saved Outfits and Rename](https://gta6-mods.fr/en/more-saved-outfits-and-rename/)
+- [Better Shopping](https://github.com/clock-worked/better-shopping) 1.1.0 or newer
+- [Better ATMs](https://github.com/clock-worked/better-atms) 1.2.0 or newer
+- [Just Quit](https://github.com/clock-worked/just-quit) 1.2.0 or newer
+- Vehicle Trunk: [Extended Trunk Outfits](https://gta6-mods.fr/en/extended-trunk-outfits/), by Vausito
+- Hair Control: [Hair Control](https://gta6-mods.fr/en/hair-control/), by Vausito
+- Saved Outfits: [More Saved Outfits and Rename](https://gta6-mods.fr/en/more-saved-outfits-and-rename/), by Vausito
 
-They are not included. Report bugs in the menu here, not to Vausito.
+None is included. Report bugs in the menu here, not to Vausito.
 
 ## Use it
 
 1. Pause the game and pick **VISE Plugins**, then a mod.
 2. Change what you like, with a controller, the keyboard or the mouse. The text on the right explains the chosen row.
 3. Go back. It is already saved. A row that says "Restart needed" is used from the next start.
+
+The page follows the game's language: English, French, German, Italian, Spanish, Portuguese (Brazil), Polish, Russian,
+Korean, Japanese and Chinese. A mod's own texts stay as its author wrote them. Corrections go in `src/words.hpp`.
 
 A mod is in the list only if its author added it, or a settings file for it is in `plugins\mod_settings\`.
 
@@ -143,6 +149,8 @@ All fields are in [docs/FORMAT.md](docs/FORMAT.md).
 ```powershell
 python tests\run.py
 ```
+
+`python mod_page.py <declaration.json> <picture.jpg> "HEADLINE"` draws a picture of any mod's page.
 
 `build.cmd` also runs the C++ tests and builds the C++ examples. `python tests\picture.py out\page.txt out\page.png` makes a picture of
 the page the tests drew. `tests\cases.json` holds declarations that both
