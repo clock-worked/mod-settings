@@ -2,6 +2,8 @@
 
 ![Mod Settings](docs/images/thumbnail.jpg)
 
+**Author:** clock-worked. ViceMods verification: `VM-QU3PV5`
+
 One place for your mods' settings: each mod gets a line in the pause menu's **VISE Plugins** list, next to the
 plugins that bring a page of their own. Picking it opens a page with that mod's switches, lists and sliders, while
 the game stays paused. Any mod can join.
