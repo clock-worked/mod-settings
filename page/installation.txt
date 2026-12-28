@@ -5,4 +5,6 @@
 
 **Warning:** do not use this together with Extras Menu. If you have it, remove `plugins/extras_menu.asi` first.
 
+**Update:** close the game and extract the new version over the old one. Your settings are kept.
+
 **Uninstall:** close the game and delete `plugins/mod-settings.asi`, the folder `plugins/mod_settings` and `scripts/lib/mod_settings.luau`.

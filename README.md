@@ -18,6 +18,8 @@ only on build 1.0.2.1 without Extras Menu, which needs the same place in the gam
 Extract the zip into the folder with your launcher's `.exe` (the one with `vise_core.dll`). You should then have
 `plugins\mod-settings.asi`, the folder `plugins\mod_settings\` and `scripts\lib\mod_settings.luau`.
 
+**Update:** close the game and extract the new version over the old one. Your settings are kept.
+
 These mods have a page:
 
 - [Better Shopping](https://github.com/clock-worked/better-shopping) 1.1.0 or newer
